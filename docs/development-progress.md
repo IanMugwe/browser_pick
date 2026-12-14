@@ -9,7 +9,7 @@ its verification evidence.
 | ----- | -------------------------- | ------------------------ |
 | 1     | Project Foundation         | ✅ Complete (2026-12-13) |
 | 2     | Browser Discovery          | ✅ Complete (2026-12-14) |
-| 3     | Browser Selection UI       | ⏳ Pending               |
+| 3     | Browser Selection UI       | ✅ Complete (2026-12-14) |
 | 4     | URL Interception           | ⏳ Pending               |
 | 5     | Browser Routing            | ⏳ Pending               |
 | 6     | Menu-bar Integration       | ⏳ Pending               |
@@ -18,7 +18,7 @@ its verification evidence.
 
 ## Currently in progress
 
-Nothing. Phase 3 (Browser Selection UI) is next, pending approval.
+Nothing. Phase 4 (URL Interception) is next, pending approval.
 
 ## Phase 1 — Project Foundation
 
@@ -128,6 +128,42 @@ Real discovery result on the development Mac (profile names omitted here on purp
 | Firefox       | No        | n/a                                                                                                      | 0                              | Leftover `profiles.ini` correctly ignored (D14) |
 | Safari        | Yes       | `/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app` (Launch Services' preferred copy) | Unsupported                    | As designed (D12)                               |
 
+## Phase 3 — Browser Selection UI
+
+### Completed
+
+- Components from README §8: `RequestPreview`, `BrowserSelector`,
+  `ProfileSelector`, `RememberChoice`; composed by `RoutingForm` with Open
+  Link and Cancel.
+- `useBrowsers` hook (loads discovery once, safe error messages),
+  `usePendingRequest` hook (no real source until Phase 4; dev preview only).
+- `utils/url.ts`: host and path display with query, fragment and embedded
+  credentials never shown.
+- `utils/selection.ts`: which browsers and profiles are offered, and the
+  default selection.
+- Status screen updated: states that links can't be received yet, and
+  shows discovery errors.
+- Error states from README §5.8 covered in the UI: no supported browsers
+  installed, no profiles, unreadable profile list, invalid link, discovery
+  failure.
+
+### Verification evidence (2026-12-14)
+
+| Check                                                       | Result                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                | Pass: format, typecheck, ESLint, clippy `-D warnings`                                                                                                                                                                                        |
+| Frontend tests                                              | 47/47 passed: `RoutingForm` 15, `RouterPage` 9, `url` 14 (incl. 5 rejected inputs), `selection` 6, `services/tauri` 3                                                                                                                        |
+| Rust tests                                                  | 30 unit + 3 IPC, all passed (unchanged)                                                                                                                                                                                                      |
+| Dev preview in the real app                                 | Visually confirmed with a sample OAuth link: host and path shown, query hidden ("details hidden"); the 3 installed browsers with correct profile summaries; Chrome's profiles listed and scrollable; footer stays visible; Open Link focused |
+| Production bundle with `VITE_PREVIEW_URL` set at build time | Neither the URL nor the variable name appears in the JavaScript bundle                                                                                                                                                                       |
+| Bundled `.app`                                              | Shows the idle screen ("can't receive links yet"), version, and no discovery error                                                                                                                                                           |
+
+### Not verified by hand
+
+- Clicking through the form in the running app: this machine doesn't give
+  the tooling accessibility access, so clicks and keys were verified by the
+  component tests (`user-event`) rather than in the window.
+
 ## Known issues
 
 - The app icons are still the Tauri template defaults.
@@ -136,8 +172,10 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 ## Outstanding limitations (by design, at this phase)
 
-- No selection UI, URL handling, launching, preferences or menu-bar
-  integration. These belong to Phases 3–6.
+- No URL handling, launching, saved preferences or menu-bar integration.
+  These belong to Phases 4–6. The selection form is complete but only
+  reachable in the development preview until Phase 4.
+- Remember My Choice is collected but not saved yet (Phase 5).
 - Safari profiles cannot be targeted (no supported mechanism).
 - Firefox profiles that exist only in Firefox's newer profile manager (not
   in `profiles.ini`) are not discovered.

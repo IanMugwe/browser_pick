@@ -4,7 +4,7 @@ This document records how the codebase is actually structured and the
 decisions that shaped it. The README (§6, §8) is the specification; where
 the implementation deviates from it, the reason is recorded here.
 
-## Repository layout (as of Phase 2)
+## Repository layout (as of Phase 3)
 
 ```text
 browser_pick/
@@ -13,11 +13,14 @@ browser_pick/
 ├── apps/desktop/           the Tauri 2 desktop application
 │   ├── src/                React + TypeScript frontend
 │   │   ├── App.tsx
-│   │   ├── pages/Router/   current shell screen
+│   │   ├── pages/Router/   RouterPage (status screen or form) + RoutingForm
+│   │   ├── components/     RequestPreview, BrowserSelector, ProfileSelector, RememberChoice
+│   │   ├── hooks/          useBrowsers (discovery), usePendingRequest (waiting link)
+│   │   ├── utils/          url.ts (safe URL display), selection.ts (selection rules)
 │   │   ├── services/       typed wrappers around Tauri IPC (only place that calls invoke)
 │   │   ├── types/          TypeScript mirrors of Rust IPC types (app, browser, error)
-│   │   ├── styles/         global CSS variables (light/dark)
-│   │   └── test/           Vitest setup
+│   │   ├── styles/         global CSS variables (light/dark), shared option-list styles
+│   │   └── test/           Vitest setup, test fixtures
 │   └── src-tauri/          Rust backend
 │       ├── src/
 │       │   ├── lib.rs          register_commands() + run()
@@ -76,6 +79,33 @@ Details per browser are in `docs/browser-integration.md`.
   name inside Application Support (for example `Google/Chrome`), which is
   defined by the browser itself.
 
+## Selection interface (Phase 3)
+
+- `RouterPage` shows `RoutingForm` while a link is waiting and discovery has
+  finished; otherwise a status screen (version, discovery errors, notices).
+- `RoutingForm` (README §5.4) composes the four README components:
+  `RequestPreview` (A), `BrowserSelector` (B), `ProfileSelector` (C),
+  `RememberChoice` (D), plus Open Link (E) and Cancel (F). It reports the
+  choice as `Selection { browserId, profileId | null, remember }`.
+- Selection rules (`utils/selection.ts`): only installed browsers are
+  offered; only available profiles of browsers that support profiles; the
+  first browser and its first available profile are preselected; switching
+  browser selects that browser's first profile and keeps Remember My Choice.
+- Keyboard: Open Link has focus on open, so Enter opens; Escape cancels.
+  Browsers and profiles are native radio groups, so arrow keys and screen
+  readers work without custom code.
+- **What is not wired yet, and how that is shown:** no link can arrive
+  until Phase 4, and nothing can be launched until Phase 5. With no link,
+  the app shows "Browser Pick can't receive links yet". If Open Link is
+  pressed (only reachable in the development preview), the app says the
+  link was not opened. Remember My Choice is collected but not saved
+  (preferences are Phase 5).
+- **Development preview:** `VITE_PREVIEW_URL=<url> pnpm dev` shows the form
+  with a sample link and the real discovered browsers, labelled
+  "Development preview". The code path is compiled out of production
+  builds; verified by building with the variable set and finding neither
+  the URL nor the variable name in the bundle.
+
 ## Security configuration
 
 - **CSP** (`tauri.conf.json`), split by build type:
@@ -99,6 +129,13 @@ Details per browser are in `docs/browser-integration.md`.
   folder; entries that fail are skipped. This matters because identifiers
   are joined onto paths now, and will be passed to browsers as launch
   arguments in Phase 5.
+- **URL display** (README §5.4 A, §11.4): `utils/url.ts` shows only the
+  host and path. Query strings, fragments, and user names or passwords
+  embedded in URLs are never rendered; the UI says "details hidden"
+  instead. Hosts are shown as the URL parser normalizes them (punycode for
+  international names), so look-alike domains stand out. Non-http(s) or
+  unparsable links show "This link can't be shown" and nothing of their
+  content. This is display only; the backend validates links in Phase 4.
 - **Capabilities** (`capabilities/default.json`): the `main` window gets
   **no permissions** (`"permissions": []`). The app's own commands, such as
   `get_app_info`, need no core permission. The template's `core:default` was
@@ -127,6 +164,10 @@ Details per browser are in `docs/browser-integration.md`.
 | D13 | Firefox profile identifier is the `profiles.ini` `Path`     | Profile names are not guaranteed unique; the path is. Launching will use `--profile <dir>`.                                                                                                    |
 | D14 | Profiles of a browser that is not installed are not read    | They cannot be launched, so listing them would be misleading. (This Mac has a leftover Firefox `profiles.ini` with no Firefox installed.)                                                      |
 | D15 | Tauri `test` feature as a dev-dependency only               | Lets `tests/ipc.rs` run commands through the real IPC pipeline. Verified absent from the normal dependency graph.                                                                              |
+| D16 | Only installed browsers and available profiles are offered  | README §5.4 B and C ("installed and supported browsers", "available profiles"). Missing ones can't be opened.                                                                                  |
+| D17 | Preselect the first browser and its first profile           | One keypress (Enter) opens the link. Remembered choices (Phase 5) will replace this default.                                                                                                   |
+| D18 | Development preview via `VITE_PREVIEW_URL`                  | The only way to see the form before Phase 4 delivers real links. Dev builds only, clearly labelled, compiled out of production.                                                                |
+| D19 | `@testing-library/user-event` added (dev only)              | Realistic click and keyboard tests for the form.                                                                                                                                               |
 
 ## Module mapping to README §8
 
