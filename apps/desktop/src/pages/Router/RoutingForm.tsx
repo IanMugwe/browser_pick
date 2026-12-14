@@ -30,7 +30,7 @@ interface Props {
 }
 
 /**
- * The browser-selection window for one link (README §5.4): where it goes,
+ * The browser-selection window for one link (specification §5.4): where it goes,
  * which browser and profile to use, Remember My Choice, Open Link, Cancel.
  * Enter opens the link; Escape cancels.
  */

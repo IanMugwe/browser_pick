@@ -187,7 +187,7 @@ function StatusScreen({
   );
 }
 
-/** How links are routed, with the way back to Ask Every Time (README §5.5). */
+/** How links are routed, with the way back to Ask Every Time (specification §5.5). */
 function RoutingPanel({
   routing,
   browsers,

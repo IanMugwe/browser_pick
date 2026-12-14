@@ -8,7 +8,7 @@ interface Props {
   onChange: (browserId: string) => void;
 }
 
-/** Installed browsers as a radio group (README §5.4 B). */
+/** Installed browsers as a radio group (specification §5.4 B). */
 export default function BrowserSelector({ browsers, selectedId, onChange }: Props) {
   return (
     <fieldset className={styles.group}>

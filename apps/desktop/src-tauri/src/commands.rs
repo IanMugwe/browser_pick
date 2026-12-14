@@ -38,14 +38,14 @@ pub fn get_app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
     AppInfo::from_package_info(app.package_info())
 }
 
-/// Discovers supported browsers and their profiles (README §5.2, §5.3).
+/// Discovers supported browsers and their profiles (specification §5.2, §5.3).
 #[tauri::command(async)]
 pub fn discover_browsers(system: State<'_, SharedSystem>) -> Result<Vec<Browser>, AppError> {
     system.discover_browsers()
 }
 
 /// The queue state: the link the user should be asked about now, if any
-/// (README §5.7). The frontend calls this on startup, so links that arrived
+/// (specification §5.7). The frontend calls this on startup, so links that arrived
 /// before the window loaded are not lost.
 #[tauri::command]
 pub fn get_queue(queue: State<'_, SharedQueue>) -> QueueSnapshot {
@@ -81,8 +81,8 @@ pub fn finish_request<R: Runtime>(
     removed
 }
 
-/// Opens the waiting link `id` in the chosen browser and profile (README
-/// §5.1 step 6, §5.4 E), and saves the choice if `remember` is set (§5.5).
+/// Opens the waiting link `id` in the chosen browser and profile
+/// (specification §5.1 step 6, §5.4 E), and saves the choice if `remember` is set (§5.5).
 ///
 /// The choice is checked against freshly discovered browsers; the frontend
 /// sends only ids. If launching fails, the link stays in the queue so the
@@ -161,7 +161,7 @@ pub fn get_routing(preferences: State<'_, PreferencesStore>) -> RoutingView {
     routing_view(&preferences)
 }
 
-/// Forgets the remembered choice and asks every time again (README §5.5).
+/// Forgets the remembered choice and asks every time again (specification §5.5).
 #[tauri::command]
 pub fn ask_every_time(preferences: State<'_, PreferencesStore>) -> Result<RoutingView, AppError> {
     preferences

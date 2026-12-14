@@ -9,7 +9,7 @@ export type RoutingState =
   | { status: "ready"; routing: Routing; busy: boolean; error: string | null };
 
 /**
- * How links are routed (README §5.5): ask every time, or a remembered
+ * How links are routed (specification §5.5): ask every time, or a remembered
  * browser and profile, which the user can forget.
  */
 export function useRouting(): {

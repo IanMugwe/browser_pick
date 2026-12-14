@@ -45,7 +45,7 @@ pub fn application_support_dir() -> Option<PathBuf> {
 }
 
 // ---------------------------------------------------------------------------
-// Default web browser (README §5.1, §12)
+// Default web browser (specification §5.1, §12)
 // ---------------------------------------------------------------------------
 
 use std::sync::mpsc;
@@ -150,7 +150,7 @@ fn set_default_for_scheme(app_url: &NSURL, scheme: &str) -> Result<(), DefaultBr
 }
 
 // ---------------------------------------------------------------------------
-// Launching browsers (README §5.1 step 6, §11.7, §11.8)
+// Launching browsers (specification §5.1 step 6, §11.7, §11.8)
 // ---------------------------------------------------------------------------
 
 use objc2_app_kit::{NSRunningApplication, NSWorkspaceOpenConfiguration};

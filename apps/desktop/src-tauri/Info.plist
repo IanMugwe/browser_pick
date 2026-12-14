@@ -3,7 +3,7 @@
 <!--
   Merged by Tauri into the app bundle's Info.plist.
   Declares that Browser Pick can open web links, so macOS can offer it as
-  the default web browser (README §5.1). It claims no file types: HTML
+  the default web browser (specification §5.1). It claims no file types: HTML
   files keep opening in the user's browser.
 -->
 <plist version="1.0">

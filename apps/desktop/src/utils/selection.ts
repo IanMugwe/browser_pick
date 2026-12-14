@@ -1,5 +1,5 @@
 /**
- * Selection rules for the browser-selection window (README §5.4 B, C).
+ * Selection rules for the browser-selection window (specification §5.4 B, C).
  */
 import type { Browser, BrowserProfile } from "../types/browser";
 

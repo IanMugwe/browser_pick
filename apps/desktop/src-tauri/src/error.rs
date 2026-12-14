@@ -2,7 +2,7 @@
 //!
 //! Each error carries a stable `code` for the UI to branch on and a message
 //! that is safe to display: no file contents, URLs or other sensitive data
-//! (README §5.8).
+//! (specification §5.8).
 
 use serde::Serialize;
 

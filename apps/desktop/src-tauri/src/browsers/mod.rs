@@ -1,10 +1,10 @@
-//! Browser and profile discovery (README §5.2, §5.3, §9).
+//! Browser and profile discovery (specification §5.2, §5.3, §9).
 //!
 //! Each supported browser is described by a [`BrowserAdapter`]. Discovery
 //! asks the operating system where a browser is installed (through an
 //! [`AppLocator`]), then asks the adapter for the browser's profiles.
 //!
-//! Security (README §5.3, §11): adapters read only the browser's profile
+//! Security (specification §5.3, §11): adapters read only the browser's profile
 //! *list* (Chromium `Local State`, Firefox `profiles.ini`) and keep only
 //! profile names and directories. They never open cookie, password, history
 //! or token stores.
@@ -41,7 +41,7 @@ pub enum ProfileSupport {
     Unsupported,
 }
 
-/// A browser record (README §9).
+/// A browser record (specification §9).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Browser {
@@ -61,7 +61,7 @@ pub struct Browser {
     pub profile_error: Option<String>,
 }
 
-/// A browser profile record (README §9).
+/// A browser profile record (specification §9).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserProfile {
@@ -125,7 +125,7 @@ pub trait AppLocator {
     fn locate(&self, bundle_id: &str) -> Option<InstalledApp>;
 }
 
-/// The browsers Browser Pick currently supports (README §5.2).
+/// The browsers Browser Pick currently supports (specification §5.2).
 pub fn supported_adapters() -> Vec<Box<dyn BrowserAdapter>> {
     vec![
         Box::new(ChromiumAdapter::chrome()),

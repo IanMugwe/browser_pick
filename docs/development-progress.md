@@ -1,6 +1,6 @@
 # Development Progress
 
-Tracking document required by README §16. Each completed milestone lists
+Tracking document required by specification §16. Each completed milestone lists
 its verification evidence.
 
 ## Status overview
@@ -91,7 +91,7 @@ each real browser and profile (see "Not verified by hand" under Phase 5).
 
 ### Completed
 
-- `browsers/` module: `Browser` and `BrowserProfile` models (README §9),
+- `browsers/` module: `Browser` and `BrowserProfile` models (specification §9),
   `BrowserAdapter` and `AppLocator` traits, and `discover()`.
 - Adapters: Chromium (Chrome, Brave, reading `Local State`), Firefox
   (`profiles.ini`) and Safari (profiles unsupported). Details in
@@ -134,7 +134,7 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 ### Completed
 
-- Components from README §8: `RequestPreview`, `BrowserSelector`,
+- Components from specification §8: `RequestPreview`, `BrowserSelector`,
   `ProfileSelector`, `RememberChoice`; composed by `RoutingForm` with Open
   Link and Cancel.
 - `useBrowsers` hook (loads discovery once, safe error messages),
@@ -145,7 +145,7 @@ Real discovery result on the development Mac (profile names omitted here on purp
   default selection.
 - Status screen updated: states that links can't be received yet, and
   shows discovery errors.
-- Error states from README §5.8 covered in the UI: no supported browsers
+- Error states from specification §5.8 covered in the UI: no supported browsers
   installed, no profiles, unreadable profile list, invalid link, discovery
   failure.
 
@@ -214,13 +214,13 @@ Real discovery result on the development Mac (profile names omitted here on purp
 ### Completed
 
 - `open_request` command: checks the choice against fresh discovery, opens
-  the link (README §5.1 step 6), keeps it waiting if the launch fails, and
+  the link (specification §5.1 step 6), keeps it waiting if the launch fails, and
   saves the choice when "Remember my choice" is ticked.
 - `launch.rs`: choice checking (`SelectionError`) and launch plans for
   Chromium (`--profile-directory`), Firefox (`--profile`) and URL-only.
 - `platform::macos::launch`: `NSWorkspace` with separate arguments, no
   shell, result awaited (30 s).
-- `preferences.rs`: README §9 JSON in the app's config folder, atomic
+- `preferences.rs`: specification §9 JSON in the app's config folder, atomic
   writes, tolerant loading, damaged file reported and kept.
 - Remembered choice: links open automatically; if the browser or profile
   can't be used, or the launch fails, Browser Pick asks and says why. The
@@ -229,7 +229,7 @@ Real discovery result on the development Mac (profile names omitted here on purp
 - Request states (`pending`/`ask`/`opening`): no double opening, no link
   lost after a failure.
 - `allowHttp`/`allowHttps` enforced; local addresses (`localhost`,
-  loopback) labelled as likely sign-in callbacks (README §10).
+  loopback) labelled as likely sign-in callbacks (specification §10).
 - Window hides after the last link; Dock icon shows it again.
 - Frontend: busy state, launch and choice errors, backend notices, routing
   panel; removed the Phase 4 "can't open links yet" warnings.
@@ -277,15 +277,15 @@ Real discovery result on the development Mac (profile names omitted here on purp
 - The remembered choice can be reset to Ask Every Time from the status
   screen. Changing it to another browser means resetting, then ticking
   "Remember my choice" on the next link. A settings screen is not built
-  yet (README §5.5 "configurable through application settings").
-- Custom URI schemes (README §10) are not accepted; the extension point
+  yet (specification §5.5 "configurable through application settings").
+- Custom URI schemes (specification §10) are not accepted; the extension point
   is `router/validation.rs`.
 - The window appears at launch even when a remembered choice opens the
   link automatically (Phase 6 makes the app start hidden).
 - Safari profiles cannot be targeted (no supported mechanism).
 - Firefox profiles that exist only in Firefox's newer profile manager (not
   in `profiles.ini`) are not discovered.
-- Browser support is limited to the README §5.2 list: Chrome, Brave,
+- Browser support is limited to the specification §5.2 list: Chrome, Brave,
   Firefox, Safari. Others (Edge, Arc, …) can be added as new adapters.
 - Discovery is macOS-only; `platform/` has no Windows implementation yet.
 - The application currently runs as a normal windowed app, not a menu-bar

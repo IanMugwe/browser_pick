@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main window. The app's own commands need no core permission. Listening for events is allowed only so the window hears about newly received links (routing-queue-changed). Add only what a feature needs and justify it in docs/architecture.md (README §11.9).",
+  "description": "Permissions for the main window. The app's own commands need no core permission. Listening for events is allowed only so the window hears about newly received links (routing-queue-changed). Add only what a feature needs and justify it in docs/architecture.md (specification §11.9).",
   "windows": ["main"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

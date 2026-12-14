@@ -1,4 +1,4 @@
-//! Validation of incoming links (README §5.8, §11.5, §11.6, §11.12).
+//! Validation of incoming links (specification §5.8, §11.5, §11.6, §11.12).
 
 use url::{Host, Url};
 
@@ -71,7 +71,7 @@ pub fn validate(url: &Url, policy: &SecurityPreferences) -> Result<(), Rejection
 
 /// True for addresses on this Mac: `localhost` (and `*.localhost`),
 /// `127.0.0.0/8` and `::1`. Such links are usually sign-in callbacks or
-/// local development servers (README §10).
+/// local development servers (specification §10).
 pub fn is_local(url: &Url) -> bool {
     match url.host() {
         Some(Host::Domain(d)) => {

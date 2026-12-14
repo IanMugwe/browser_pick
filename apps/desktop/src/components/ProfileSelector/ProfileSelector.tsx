@@ -8,7 +8,7 @@ interface Props {
   onChange: (profileId: string) => void;
 }
 
-/** The selected browser's available profiles (README §5.4 C). */
+/** The selected browser's available profiles (specification §5.4 C). */
 export default function ProfileSelector({ browser, selectedId, onChange }: Props) {
   const profiles = selectableProfiles(browser);
 

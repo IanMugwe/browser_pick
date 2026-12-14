@@ -1,7 +1,7 @@
 # Browser Integration
 
 How Browser Pick finds each supported browser and its profiles on macOS
-(README §5.2, §5.3), and how it opens links in them (Phase 5).
+(specification §5.2, §5.3), and how it opens links in them (Phase 5).
 
 ## Summary
 
@@ -66,7 +66,7 @@ Safari 17+ supports profiles, but:
 Browser Pick therefore reports Safari as installed with
 `profileSupport: "unsupported"` and no profiles. Links will open in
 whichever profile Safari chooses. Working around this would mean
-bypassing OS restrictions, which README §16 forbids.
+bypassing OS restrictions, which specification §16 forbids.
 
 ## Opening links
 

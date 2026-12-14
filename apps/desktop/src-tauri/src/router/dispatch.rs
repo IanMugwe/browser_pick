@@ -1,11 +1,11 @@
-//! Decides what happens to the head of the queue (README §5.5, §5.7).
+//! Decides what happens to the head of the queue (specification §5.5, §5.7).
 //!
 //! - Ask every time (default): the head is handed to the user and the
 //!   window is shown.
 //! - Remembered choice: the head link is opened automatically, without
 //!   showing the window. If the remembered browser or profile can't be used,
 //!   or the launch fails, the link is handed to the user with a notice
-//!   saying why. The saved choice itself is never changed here (README §5.5).
+//!   saying why. The saved choice itself is never changed here (specification §5.5).
 //!
 //! Runs on a background thread, because discovery reads files and launching
 //! waits for macOS. Only one dispatch runs at a time; a request to dispatch

@@ -8,7 +8,7 @@ interface Props {
 }
 
 /**
- * Shown for a link Browser Pick won't open (README §5.8). It explains why
+ * Shown for a link Browser Pick won't open (specification §5.8). It explains why
  * without showing the link, and lets the user move on to the next one.
  */
 export default function RejectedLink({ request, onDismiss }: Props) {

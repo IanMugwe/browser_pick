@@ -5,7 +5,7 @@ interface Props {
   url: string;
 }
 
-/** Shows where the link goes: its domain, plus host and path (README §5.4 A). */
+/** Shows where the link goes: its domain, plus host and path (specification §5.4 A). */
 export default function RequestPreview({ url }: Props) {
   const display = describeUrl(url);
 

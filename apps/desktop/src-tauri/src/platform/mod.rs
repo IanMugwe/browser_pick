@@ -1,4 +1,4 @@
-//! Operating-system integration. Only macOS is implemented (README §12);
+//! Operating-system integration. Only macOS is implemented (specification §12);
 //! a Windows module will sit alongside it in a later phase.
 
 #[cfg(target_os = "macos")]

@@ -1,4 +1,4 @@
-//! Incoming links (README §5.1, §5.7, §5.8, §10).
+//! Incoming links (specification §5.1, §5.7, §5.8, §10).
 //!
 //! macOS hands links to Browser Pick through Launch Services; Tauri delivers
 //! them as `RunEvent::Opened`, both when a link launches the app and while it
@@ -6,7 +6,7 @@
 //! [`RequestQueue`]; the [`dispatch`] step then either opens it with the
 //! remembered choice or hands it to the user.
 //!
-//! URLs are never logged (README §11.4).
+//! URLs are never logged (specification §11.4).
 
 mod dispatch;
 mod queue;
@@ -76,7 +76,7 @@ pub fn queue_urls<R: Runtime>(app: &AppHandle<R>, urls: &[Url]) -> Option<QueueS
 }
 
 /// After the user has dealt with a request: handle the next one, and put
-/// the window away when nothing is left (README §5.1 step 7).
+/// the window away when nothing is left (specification §5.1 step 7).
 pub fn after_user_finished<R: Runtime>(app: &AppHandle<R>) {
     let empty = lock(&app.state::<SharedQueue>()).is_empty();
     if empty {
@@ -94,8 +94,8 @@ pub fn notify_queue_changed<R: Runtime>(app: &AppHandle<R>, snapshot: QueueSnaps
 }
 
 /// Debug builds only: prints how many links arrived and what happened to
-/// them, for checking link delivery from macOS. Never prints URLs (README
-/// §11.4). Release builds compile this to nothing.
+/// them, for checking link delivery from macOS. Never prints URLs
+/// (specification §11.4). Release builds compile this to nothing.
 fn debug_log_received(outcomes: &[PushOutcome], pending: usize) {
     if cfg!(debug_assertions) {
         let count = |f: fn(&PushOutcome) -> bool| outcomes.iter().filter(|o| f(o)).count();

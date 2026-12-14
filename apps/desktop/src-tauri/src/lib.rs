@@ -84,7 +84,7 @@ pub fn run() {
         #[cfg(target_os = "macos")]
         match _event {
             // Links from other apps: delivered when a link launches Browser
-            // Pick and while it is already running (README §5.1).
+            // Pick and while it is already running (specification §5.1).
             tauri::RunEvent::Opened { urls } => router::receive_urls(_handle, &urls),
             // Dock icon clicked while the window is hidden.
             tauri::RunEvent::Reopen { .. } => router::show_main_window(_handle),

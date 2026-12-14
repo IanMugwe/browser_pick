@@ -1,8 +1,8 @@
 /**
- * Turns a URL into what the selection window shows (README §5.4 A).
+ * Turns a URL into what the selection window shows (specification §5.4 A).
  *
  * Only the host and path are shown. The query string and fragment are never
- * displayed, because sign-in links carry codes and tokens there (README §11).
+ * displayed, because sign-in links carry codes and tokens there (specification §11).
  * The host is shown as the URL parser normalizes it (lowercase, punycode for
  * international names), which makes look-alike domains easier to spot.
  *

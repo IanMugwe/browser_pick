@@ -4,7 +4,7 @@
 //! `profile.info_cache`, keyed by profile directory name (`Default`,
 //! `Profile 1`, …). Chromium launches a profile with
 //! `--profile-directory=<directory name>`, so the directory name is the
-//! profile identifier; the display name is for the UI only (README §5.3).
+//! profile identifier; the display name is for the UI only (specification §5.3).
 //!
 //! `Local State` also holds unrelated data, including the key Chromium uses
 //! to encrypt cookies (`os_crypt`). Deserialization keeps only the

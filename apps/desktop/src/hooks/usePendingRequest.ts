@@ -17,7 +17,7 @@ const EMPTY: QueueSnapshot = { revision: -1, current: null };
 
 /**
  * The link currently waiting for the user's choice, kept in sync with the
- * backend queue (README §5.7).
+ * backend queue (specification §5.7).
  *
  * It subscribes to queue changes, then asks for the queue state, so links
  * that arrived before the window loaded are picked up. Replies and events

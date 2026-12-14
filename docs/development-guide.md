@@ -4,7 +4,7 @@ This guide explains how Browser Pick was built, how the code is organized,
 and how to develop, test, build and install it. It is written for people
 who want to use, study or contribute to the project.
 
-- Specification: [`README.md`](../README.md)
+- Specification: [`specification.md`](specification.md)
 - Design decisions: [`architecture.md`](architecture.md)
 - Per-browser details: [`browser-integration.md`](browser-integration.md)
 - Verification log: [`development-progress.md`](development-progress.md)
@@ -44,7 +44,7 @@ logs URLs.
 
 ## 3. How it was built
 
-Development followed the roadmap in the README (§14). Each phase had to
+Development followed the roadmap in the specification (§14). Each phase had to
 produce something working and tested before the next began, and each was
 reviewed before it was committed. Evidence for every phase is in
 [`development-progress.md`](development-progress.md).
@@ -118,7 +118,7 @@ reviewed before it was committed. Evidence for every phase is in
 - **Terminal installer** (`scripts/install.sh`): builds, installs,
   registers with macOS and asks to become the default browser.
 
-### Still to come (README §14)
+### Still to come (specification §14)
 
 - Phase 6: menu-bar icon and a settings window.
 - Phase 7: testing with real developer workflows (VS Code, Claude Code,

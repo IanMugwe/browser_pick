@@ -5,7 +5,7 @@
 //! profile data lives in its sandbox container, which other applications
 //! cannot read without Full Disk Access. Browser Pick therefore reports
 //! Safari with `ProfileSupport::Unsupported` and lists no profiles; links
-//! open in whichever profile Safari chooses (README §5.3: "Safari requires a
+//! open in whichever profile Safari chooses (specification §5.3: "Safari requires a
 //! separate adapter", §16: "Do not silently bypass operating-system
 //! restrictions").
 

@@ -1,10 +1,10 @@
-//! Opening a link in a chosen browser and profile (README §5.1 step 6, §5.3).
+//! Opening a link in a chosen browser and profile (specification §5.1 step 6, §5.3).
 //!
 //! This module decides *what* to launch; `platform` does the launching.
 //! Everything here is plain data, so it is unit-tested without starting any
 //! browser.
 //!
-//! Safety (README §11.7, §11.8): launches never go through a shell. Each
+//! Safety (specification §11.7, §11.8): launches never go through a shell. Each
 //! argument is passed to macOS as a separate string. The URL has already
 //! been validated as `http`/`https`, so it can never be read as an option,
 //! and profile identifiers were checked when they were discovered.

@@ -1,6 +1,6 @@
-//! User preferences, stored as local JSON (README §5.5, §7, §9, §11.10).
+//! User preferences, stored as local JSON (specification §5.5, §7, §9, §11.10).
 //!
-//! The file follows the README §9 shape:
+//! The file follows the specification §9 shape:
 //!
 //! ```json
 //! {
@@ -20,7 +20,7 @@
 //! older or hand-edited files still load. A file that can't be read is not
 //! overwritten until the user changes a preference; until then Browser Pick
 //! asks every time. The saved choice only changes when the user changes it
-//! (README §5.5: never silently).
+//! (specification §5.5: never silently).
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

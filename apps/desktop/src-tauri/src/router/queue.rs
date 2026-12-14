@@ -1,7 +1,7 @@
-//! The queue of links waiting to be handled (README §5.7).
+//! The queue of links waiting to be handled (specification §5.7).
 //!
 //! - Every link gets its own entry with a unique id; nothing is merged or
-//!   reordered, and the URL is kept exactly as received (README §10).
+//!   reordered, and the URL is kept exactly as received (specification §10).
 //! - Invalid links are queued as rejections so the user is told about them,
 //!   but their URL is not kept.
 //! - Only the oldest entry (the head) is ever handled. It moves through
@@ -107,7 +107,7 @@ pub struct CurrentRequest {
 )]
 pub enum RequestDetails {
     /// A valid link, exactly as received. `local` marks addresses on this
-    /// Mac (README §10).
+    /// Mac (specification §10).
     Link { url: String, local: bool },
     /// An invalid link. Only a code and a safe message; never the URL.
     Rejected {
