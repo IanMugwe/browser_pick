@@ -1,0 +1,27 @@
+{
+  "name": "browser-pick",
+  "private": true,
+  "version": "0.1.0",
+  "description": "System-wide browser and profile routing utility for macOS",
+  "type": "module",
+  "packageManager": "pnpm@11.1.3",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @browser-pick/desktop tauri dev",
+    "build": "pnpm --filter @browser-pick/desktop tauri build",
+    "build:debug": "pnpm --filter @browser-pick/desktop tauri build --debug",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint && pnpm lint:rust",
+    "lint:rust": "cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "fmt": "prettier --write . && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "fmt:check": "prettier --check . && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check",
+    "test": "pnpm -r test && pnpm test:rust",
+    "test:rust": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "check": "pnpm fmt:check && pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
+}

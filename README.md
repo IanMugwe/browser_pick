@@ -1,4 +1,4 @@
-# Terminal Auth Router
+# Browser Pick
 
 **A system-wide browser and profile routing utility for macOS, with future Windows support.**
 
@@ -12,7 +12,7 @@ Application Type: Desktop Utility
 
 ## 1. Project Overview
 
-Terminal Auth Router is a lightweight desktop application designed to give users complete control over where external links open.
+Browser Pick is a lightweight desktop application designed to give users complete control over where external links open.
 
 Modern computers typically use a default browser to handle links opened by other applications. This creates a problem when users operate multiple browsers, browser profiles, development environments, or online accounts.
 
@@ -23,7 +23,7 @@ For example:
 - A user may want to open a particular website using a specific browser and account.
 - A user may need to separate personal and professional browsing environments.
 
-Terminal Auth Router addresses this problem by acting as a centralized browser-routing application.
+Browser Pick addresses this problem by acting as a centralized browser-routing application.
 
 Instead of immediately opening an external link in the default browser, the application presents a selection interface where the user chooses the browser and, where supported, the browser profile.
 
@@ -87,7 +87,7 @@ These integrations should work through the operating system's standard URL-openi
 
 The application should register itself as the default HTTP and HTTPS URL handler on macOS.
 
-When another application requests that an external URL be opened, macOS should direct the request to Terminal Auth Router.
+When another application requests that an external URL be opened, macOS should direct the request to Browser Pick.
 
 The application should:
 
@@ -195,7 +195,7 @@ The application should not silently change a user's saved preference.
 
 ### 5.6 Menu-bar application
 
-Terminal Auth Router should run as a lightweight macOS menu-bar application.
+Browser Pick should run as a lightweight macOS menu-bar application.
 
 The menu-bar interface should provide:
 
@@ -385,7 +385,7 @@ SQLite may be introduced later if configuration complexity or application requir
 ## 8. Proposed Project Structure
 
 ```text
-terminal-auth-router/
+browser-pick/
 │
 ├── apps/
 │   └── desktop/
@@ -785,7 +785,7 @@ This sequence allows us to verify the most important technical assumptions early
 
 ## 18. Product Definition
 
-Terminal Auth Router is not intended to become another full-featured web browser, password manager, authentication provider or browser synchronization service.
+Browser Pick is not intended to become another full-featured web browser, password manager, authentication provider or browser synchronization service.
 
 Its responsibility is focused:
 
@@ -797,7 +797,7 @@ The product should remain lightweight, local-first, secure and extensible.
 
 ## Conclusion
 
-Terminal Auth Router aims to solve a relatively small but recurring problem in modern desktop computing: losing control over which browser and account handles a particular link.
+Browser Pick aims to solve a relatively small but recurring problem in modern desktop computing: losing control over which browser and account handles a particular link.
 
 By combining operating-system URL handling, browser discovery, profile management and a lightweight selection interface, the application will provide a consistent routing experience across desktop applications.
 
