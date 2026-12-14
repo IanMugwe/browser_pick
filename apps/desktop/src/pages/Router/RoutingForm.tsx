@@ -17,6 +17,14 @@ interface Props {
   /** Links waiting, including this one. */
   pending: number;
   browsers: Browser[];
+  /** An address on this Mac, such as a sign-in callback. */
+  local?: boolean;
+  /** Shown above the choices, e.g. why the remembered choice wasn't used. */
+  notice?: string | null;
+  /** Why the last attempt to open the link failed. */
+  error?: string | null;
+  /** True while the link is being opened; the form can't be used. */
+  busy?: boolean;
   onOpen: (selection: Selection) => void;
   onCancel: () => void;
 }
@@ -26,18 +34,28 @@ interface Props {
  * which browser and profile to use, Remember My Choice, Open Link, Cancel.
  * Enter opens the link; Escape cancels.
  */
-export default function RoutingForm({ url, pending, browsers, onOpen, onCancel }: Props) {
+export default function RoutingForm({
+  url,
+  pending,
+  browsers,
+  local = false,
+  notice = null,
+  error = null,
+  busy = false,
+  onOpen,
+  onCancel,
+}: Props) {
   const choices = selectableBrowsers(browsers);
   const [selection, setSelection] = useState<Selection | null>(() => initialSelection(browsers));
   const selectedBrowser = choices.find((b) => b.id === selection?.browserId);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape" && !busy) onCancel();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
+  }, [onCancel, busy]);
 
   function selectBrowser(browserId: string) {
     const browser = choices.find((b) => b.id === browserId);
@@ -51,13 +69,19 @@ export default function RoutingForm({ url, pending, browsers, onOpen, onCancel }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (selection) onOpen(selection);
+    if (selection && !busy) onOpen(selection);
   }
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <header className={styles.header}>
         <RequestPreview url={url} />
+        {local && (
+          <p className={styles.local}>
+            This address is on your Mac, often the last step of signing in to an app. Any browser
+            can complete it.
+          </p>
+        )}
         {pending > 1 && (
           <p className={styles.pending}>
             {pending - 1} more {pending === 2 ? "link" : "links"} waiting
@@ -66,13 +90,23 @@ export default function RoutingForm({ url, pending, browsers, onOpen, onCancel }
       </header>
 
       <div className={styles.body}>
+        {notice && (
+          <p role="status" className={styles.notice}>
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
         {choices.length === 0 ? (
           <p role="alert" className={styles.empty}>
             No supported browsers are installed. Browser Pick works with Google Chrome, Brave,
             Firefox and Safari.
           </p>
         ) : (
-          <>
+          <fieldset className={styles.choices} disabled={busy}>
             <BrowserSelector
               browsers={choices}
               selectedId={selection?.browserId ?? null}
@@ -85,21 +119,22 @@ export default function RoutingForm({ url, pending, browsers, onOpen, onCancel }
                 onChange={(profileId) => setSelection({ ...selection, profileId })}
               />
             )}
-          </>
+          </fieldset>
         )}
       </div>
 
       <footer className={styles.footer}>
         <RememberChoice
           checked={selection?.remember ?? false}
+          disabled={busy}
           onChange={(remember) => selection && setSelection({ ...selection, remember })}
         />
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={onCancel}>
+          <button type="button" className={styles.secondary} onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className={styles.primary} disabled={!selection} autoFocus>
-            Open Link
+          <button type="submit" className={styles.primary} disabled={!selection || busy} autoFocus>
+            {busy ? "Opening…" : "Open Link"}
           </button>
         </div>
       </footer>

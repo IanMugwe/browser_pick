@@ -7,7 +7,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppInfo } from "../types/app";
 import type { Browser } from "../types/browser";
-import type { DefaultBrowserStatus, QueueSnapshot } from "../types/request";
+import type { DefaultBrowserStatus, QueueSnapshot, Routing } from "../types/request";
+import type { Selection } from "../utils/selection";
 
 /** Must match `router::QUEUE_CHANGED_EVENT` in Rust. */
 export const QUEUE_CHANGED_EVENT = "routing-queue-changed";
@@ -33,6 +34,30 @@ export function getQueue(): Promise<QueueSnapshot> {
 /** Removes a request once the user has dealt with it. False if it was already gone. */
 export function finishRequest(id: number): Promise<boolean> {
   return invoke<boolean>("finish_request", { id });
+}
+
+/**
+ * Opens the waiting link `id` with the chosen browser and profile, and saves
+ * the choice if `selection.remember` is set. Rejects with an `AppError`; on
+ * `launchFailed` the link stays waiting so the user can try again.
+ */
+export function openRequest(id: number, selection: Selection): Promise<void> {
+  return invoke<void>("open_request", {
+    id,
+    browserId: selection.browserId,
+    profileId: selection.profileId,
+    remember: selection.remember,
+  });
+}
+
+/** How links are routed: ask every time, or a remembered choice. */
+export function getRouting(): Promise<Routing> {
+  return invoke<Routing>("get_routing");
+}
+
+/** Forgets the remembered choice and asks every time again. */
+export function askEveryTime(): Promise<Routing> {
+  return invoke<Routing>("ask_every_time");
 }
 
 /** Calls `handler` with the new queue state whenever the queue changes. */

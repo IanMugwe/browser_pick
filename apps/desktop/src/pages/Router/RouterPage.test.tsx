@@ -2,12 +2,15 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askEveryTime,
   discoverBrowsers,
   finishRequest,
   getAppInfo,
   getDefaultBrowserStatus,
   getQueue,
+  getRouting,
   onQueueChanged,
+  openRequest,
   setAsDefaultBrowser,
 } from "../../services/tauri";
 import { chrome, safari } from "../../test/fixtures";
@@ -22,6 +25,9 @@ vi.mock("../../services/tauri", () => ({
   onQueueChanged: vi.fn(),
   getDefaultBrowserStatus: vi.fn(),
   setAsDefaultBrowser: vi.fn(),
+  openRequest: vi.fn(),
+  getRouting: vi.fn(),
+  askEveryTime: vi.fn(),
 }));
 
 const mocked = {
@@ -32,15 +38,38 @@ const mocked = {
   onQueueChanged: vi.mocked(onQueueChanged),
   getDefaultBrowserStatus: vi.mocked(getDefaultBrowserStatus),
   setAsDefaultBrowser: vi.mocked(setAsDefaultBrowser),
+  openRequest: vi.mocked(openRequest),
+  getRouting: vi.mocked(getRouting),
+  askEveryTime: vi.mocked(askEveryTime),
 };
+
+const ASK = { routingMode: "ask", remembered: null, problem: null } as const;
 
 /** Sends a queue event to the page, as the backend would. */
 let emitQueue: (snapshot: QueueSnapshot) => void;
 const unlisten = vi.fn();
 
-function link(id: number, url: string, pending = 1): CurrentRequest {
-  return { kind: "link", id, url, pending, receivedAt: 0 };
+function link(
+  id: number,
+  url: string,
+  pending = 1,
+  extra: Partial<Extract<CurrentRequest, { kind: "link" }>> = {},
+): CurrentRequest {
+  return {
+    kind: "link",
+    id,
+    url,
+    pending,
+    receivedAt: 0,
+    state: "ask",
+    automatic: false,
+    notice: null,
+    local: false,
+    ...extra,
+  };
 }
+
+const REQUEST_STATE = { state: "ask", automatic: false, notice: null } as const;
 
 beforeEach(() => {
   for (const fn of Object.values(mocked)) fn.mockReset();
@@ -50,6 +79,8 @@ beforeEach(() => {
   mocked.getQueue.mockResolvedValue({ revision: 0, current: null });
   mocked.finishRequest.mockResolvedValue(true);
   mocked.getDefaultBrowserStatus.mockResolvedValue({ isDefault: false, canBecomeDefault: true });
+  mocked.openRequest.mockResolvedValue(undefined);
+  mocked.getRouting.mockResolvedValue(ASK);
   mocked.onQueueChanged.mockImplementation((handler) => {
     emitQueue = (snapshot) => act(() => handler(snapshot));
     return Promise.resolve(unlisten);
@@ -98,10 +129,10 @@ describe("RouterPage: status screen", () => {
 });
 
 describe("RouterPage: default browser", () => {
-  it("offers to become the default browser and warns that links won't open yet", async () => {
+  it("offers to become the default browser", async () => {
     render(<RouterPage />);
     expect(await screen.findByText("Browser Pick isn't your default browser.")).toBeInTheDocument();
-    expect(screen.getByText(/links from other apps won't open until it is/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("won't open");
     expect(
       screen.getByRole("button", { name: "Make Browser Pick the Default Browser" }),
     ).toBeEnabled();
@@ -198,17 +229,6 @@ describe("RouterPage: received links", () => {
     expect(await screen.findAllByText("second.example")).toHaveLength(2);
   });
 
-  it("Open Link says plainly that the link was not opened", async () => {
-    const user = userEvent.setup();
-    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
-    render(<RouterPage />);
-    await user.click(await screen.findByRole("button", { name: "Open Link" }));
-    expect(mocked.finishRequest).toHaveBeenCalledWith(1);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Opening links isn't available yet, so the last link was not opened.",
-    );
-  });
-
   it("each new link starts with a fresh selection", async () => {
     const user = userEvent.setup();
     mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://a.example/", 2) });
@@ -225,6 +245,7 @@ describe("RouterPage: received links", () => {
       revision: 1,
       current: {
         kind: "rejected",
+        ...REQUEST_STATE,
         id: 5,
         pending: 1,
         receivedAt: 0,
@@ -246,6 +267,7 @@ describe("RouterPage: received links", () => {
       revision: 1,
       current: {
         kind: "rejected",
+        ...REQUEST_STATE,
         id: 9,
         pending: 1,
         receivedAt: 0,
@@ -292,5 +314,202 @@ describe("RouterPage: development preview (VITE_PREVIEW_URL)", () => {
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(mocked.finishRequest).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Open Link" })).not.toBeInTheDocument();
+  });
+});
+
+describe("RouterPage: opening links", () => {
+  it("Open Link opens the chosen browser and profile, then moves on", async () => {
+    const user = userEvent.setup();
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Open Link" }));
+    expect(mocked.openRequest).toHaveBeenCalledWith(1, {
+      browserId: "chrome",
+      profileId: "chrome:Default",
+      remember: false,
+    });
+    expect(mocked.finishRequest).not.toHaveBeenCalled();
+    expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open Link" })).not.toBeInTheDocument();
+  });
+
+  it("disables the form while opening", async () => {
+    const user = userEvent.setup();
+    mocked.openRequest.mockReturnValue(new Promise(() => {}));
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Open Link" }));
+    expect(screen.getByRole("button", { name: "Opening…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Safari/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(mocked.finishRequest).not.toHaveBeenCalled();
+  });
+
+  it("a failed launch keeps the link and says so", async () => {
+    const user = userEvent.setup();
+    mocked.openRequest.mockRejectedValueOnce({
+      code: "launchFailed",
+      message: "Safari couldn't be opened",
+    });
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("radio", { name: /Safari/ }));
+    await user.click(screen.getByRole("button", { name: "Open Link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Safari couldn't be opened. Try again or choose another browser.",
+    );
+    expect(screen.getByRole("radio", { name: /Safari/ })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Open Link" }));
+    expect(mocked.openRequest).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("Version 0.1.0")).toBeInTheDocument();
+  });
+
+  it("shows why a choice can't be used", async () => {
+    const user = userEvent.setup();
+    mocked.openRequest.mockRejectedValueOnce({
+      code: "selectionUnavailable",
+      message: "that Google Chrome profile no longer exists",
+    });
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Open Link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That Google Chrome profile no longer exists.",
+    );
+  });
+
+  it("remembering a choice updates the routing panel", async () => {
+    const user = userEvent.setup();
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("checkbox", { name: "Remember my choice" }));
+    mocked.getRouting.mockResolvedValue({
+      routingMode: "remembered",
+      remembered: { browserId: "chrome", profileId: "chrome:Default" },
+      problem: null,
+    });
+    await user.click(screen.getByRole("button", { name: "Open Link" }));
+    expect(mocked.openRequest).toHaveBeenCalledWith(1, {
+      browserId: "chrome",
+      profileId: "chrome:Default",
+      remember: true,
+    });
+    expect(
+      await screen.findByText(/Links open in Google Chrome \(Personal\) without asking/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the link opened but the choice wasn't saved", async () => {
+    const user = userEvent.setup();
+    mocked.openRequest.mockRejectedValueOnce({
+      code: "choiceNotSaved",
+      message: "the link was opened, but Browser Pick couldn't save its preferences",
+    });
+    mocked.getQueue.mockResolvedValue({ revision: 1, current: link(1, "https://example.com/") });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Open Link" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The link was opened, but Browser Pick couldn't save its preferences.",
+    );
+  });
+
+  it("shows the backend's notice when the remembered choice couldn't be used", async () => {
+    const notice = "Your remembered choice couldn't be used: Brave isn't installed.";
+    mocked.getQueue.mockResolvedValue({
+      revision: 2,
+      current: link(1, "https://example.com/", 1, { notice }),
+    });
+    render(<RouterPage />);
+    expect(await screen.findByRole("status")).toHaveTextContent(notice);
+  });
+
+  it("labels local addresses", async () => {
+    mocked.getQueue.mockResolvedValue({
+      revision: 1,
+      current: link(1, "http://localhost:1455/callback?code=x", 1, { local: true }),
+    });
+    render(<RouterPage />);
+    expect(await screen.findByText(/This address is on your Mac/)).toBeInTheDocument();
+  });
+
+  it("shows a status line, not the form, while opening automatically", async () => {
+    mocked.getQueue.mockResolvedValue({
+      revision: 2,
+      current: link(1, "https://example.com/", 1, { state: "opening", automatic: true }),
+    });
+    render(<RouterPage />);
+    expect(
+      await screen.findByText("Opening a link with your remembered choice…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open Link" })).not.toBeInTheDocument();
+  });
+
+  it("the development preview never opens anything", async () => {
+    vi.stubEnv("VITE_PREVIEW_URL", "https://github.com/login");
+    const user = userEvent.setup();
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Open Link" }));
+    expect(mocked.openRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This was a development preview, so the sample link was not opened.",
+    );
+  });
+});
+
+describe("RouterPage: remembered choice", () => {
+  it("says links are asked about by default", async () => {
+    render(<RouterPage />);
+    expect(
+      await screen.findByText("Browser Pick asks where to open each link."),
+    ).toBeInTheDocument();
+  });
+
+  it("Ask Every Time forgets the remembered choice", async () => {
+    const user = userEvent.setup();
+    mocked.getRouting.mockResolvedValue({
+      routingMode: "remembered",
+      remembered: { browserId: "safari", profileId: null },
+      problem: null,
+    });
+    mocked.askEveryTime.mockResolvedValue(ASK);
+    render(<RouterPage />);
+    expect(await screen.findByText(/Links open in Safari without asking/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ask Every Time" }));
+    expect(mocked.askEveryTime).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Browser Pick asks where to open each link."),
+    ).toBeInTheDocument();
+  });
+
+  it("reports damaged preferences", async () => {
+    mocked.getRouting.mockResolvedValue({
+      ...ASK,
+      problem: "Browser Pick's saved preferences are damaged",
+    });
+    render(<RouterPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Browser Pick's saved preferences are damaged. Browser Pick will ask every time",
+    );
+  });
+
+  it("reports a failed reset", async () => {
+    const user = userEvent.setup();
+    mocked.getRouting.mockResolvedValue({
+      routingMode: "remembered",
+      remembered: { browserId: "safari", profileId: null },
+      problem: null,
+    });
+    mocked.askEveryTime.mockRejectedValue({
+      code: "preferencesNotSaved",
+      message: "Browser Pick couldn't save its preferences",
+    });
+    render(<RouterPage />);
+    await user.click(await screen.findByRole("button", { name: "Ask Every Time" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Browser Pick couldn't save its preferences.",
+    );
+    expect(screen.getByText(/Links open in Safari without asking/)).toBeInTheDocument();
   });
 });

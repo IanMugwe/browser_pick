@@ -3,11 +3,12 @@
 //! macOS hands links to Browser Pick through Launch Services; Tauri delivers
 //! them as `RunEvent::Opened`, both when a link launches the app and while it
 //! is already running. Each link is validated and added to a
-//! [`RequestQueue`]; the frontend shows the oldest one and removes it with
-//! `finish_request` when the user is done with it.
+//! [`RequestQueue`]; the [`dispatch`] step then either opens it with the
+//! remembered choice or hands it to the user.
 //!
 //! URLs are never logged (README §11.4).
 
+mod dispatch;
 mod queue;
 mod validation;
 
@@ -17,10 +18,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use url::Url;
 
+pub use dispatch::{Dispatcher, dispatch, dispatch_now};
 pub use queue::{
-    CurrentRequest, MAX_PENDING, PushOutcome, QueueSnapshot, RequestDetails, RequestQueue,
+    CurrentRequest, Head, MAX_PENDING, PushOutcome, QueueSnapshot, RequestDetails, RequestQueue,
+    RequestState,
 };
-pub use validation::{MAX_URL_LENGTH, Rejection, validate};
+pub use validation::{MAX_URL_LENGTH, Rejection, is_local, validate};
+
+use crate::preferences::PreferencesStore;
 
 /// Event sent to the frontend whenever the queue changes. Payload: a
 /// [`QueueSnapshot`] (revision and current request).
@@ -39,21 +44,46 @@ pub fn lock(queue: &SharedQueue) -> std::sync::MutexGuard<'_, RequestQueue> {
 }
 
 /// Handles links delivered by the operating system: queues them, tells the
-/// frontend, and brings the window forward.
+/// frontend, and starts dispatching (which opens them with the remembered
+/// choice or brings the window forward).
 pub fn receive_urls<R: Runtime>(app: &AppHandle<R>, urls: &[Url]) {
-    if urls.is_empty() {
-        return;
+    let snapshot = queue_urls(app, urls);
+    if let Some(snapshot) = snapshot {
+        notify_queue_changed(app, snapshot);
+        dispatch(app);
     }
-    let snapshot = {
-        let state = app.state::<SharedQueue>();
-        let mut queue = lock(&state);
-        let now = now_ms();
-        let outcomes: Vec<PushOutcome> = urls.iter().map(|url| queue.push(url, now)).collect();
-        debug_log_received(&outcomes, queue.len());
-        queue.snapshot()
-    };
-    notify_queue_changed(app, snapshot);
-    show_main_window(app);
+}
+
+/// Validates and queues links; returns the new queue state, or None if
+/// there were no links.
+pub fn queue_urls<R: Runtime>(app: &AppHandle<R>, urls: &[Url]) -> Option<QueueSnapshot> {
+    if urls.is_empty() {
+        return None;
+    }
+    let policy = app
+        .try_state::<PreferencesStore>()
+        .map(|p| p.get().security)
+        .unwrap_or_default();
+    let state = app.state::<SharedQueue>();
+    let mut queue = lock(&state);
+    let now = now_ms();
+    let outcomes: Vec<PushOutcome> = urls
+        .iter()
+        .map(|url| queue.push(url, now, &policy))
+        .collect();
+    debug_log_received(&outcomes, queue.len());
+    Some(queue.snapshot())
+}
+
+/// After the user has dealt with a request: handle the next one, and put
+/// the window away when nothing is left (README §5.1 step 7).
+pub fn after_user_finished<R: Runtime>(app: &AppHandle<R>) {
+    let empty = lock(&app.state::<SharedQueue>()).is_empty();
+    if empty {
+        hide_main_window(app);
+    } else {
+        dispatch(app);
+    }
 }
 
 /// Sends the queue state to the frontend. A failed emit only means no
@@ -80,11 +110,17 @@ fn debug_log_received(outcomes: &[PushOutcome], pending: usize) {
     }
 }
 
-fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
+pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+fn hide_main_window<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
     }
 }
 

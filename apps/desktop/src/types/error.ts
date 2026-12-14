@@ -4,7 +4,12 @@ export interface AppError {
     | "appSupportDirUnavailable"
     | "notRunningAsApp"
     | "defaultBrowserNotChanged"
-    | "defaultBrowserTimedOut";
+    | "defaultBrowserTimedOut"
+    | "selectionUnavailable"
+    | "launchFailed"
+    | "requestNotFound"
+    | "choiceNotSaved"
+    | "preferencesNotSaved";
   message: string;
 }
 

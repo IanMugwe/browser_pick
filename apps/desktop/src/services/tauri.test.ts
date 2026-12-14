@@ -7,8 +7,11 @@ import {
   finishRequest,
   getAppInfo,
   getDefaultBrowserStatus,
+  askEveryTime,
   getQueue,
+  getRouting,
   onQueueChanged,
+  openRequest,
   setAsDefaultBrowser,
 } from "./tauri";
 import { safari } from "../test/fixtures";
@@ -51,6 +54,26 @@ describe("tauri service", () => {
     mockedInvoke.mockResolvedValueOnce(true);
     await expect(finishRequest(7)).resolves.toBe(true);
     expect(mockedInvoke).toHaveBeenLastCalledWith("finish_request", { id: 7 });
+  });
+
+  it("openRequest sends the request id and the choice", async () => {
+    mockedInvoke.mockResolvedValue(null);
+    await openRequest(3, { browserId: "chrome", profileId: "chrome:Profile 1", remember: true });
+    expect(mockedInvoke).toHaveBeenCalledWith("open_request", {
+      id: 3,
+      browserId: "chrome",
+      profileId: "chrome:Profile 1",
+      remember: true,
+    });
+  });
+
+  it("getRouting and askEveryTime call their commands", async () => {
+    const ask = { routingMode: "ask", remembered: null, problem: null };
+    mockedInvoke.mockResolvedValue(ask);
+    await expect(getRouting()).resolves.toEqual(ask);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("get_routing");
+    await expect(askEveryTime()).resolves.toEqual(ask);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("ask_every_time");
   });
 
   it("onQueueChanged listens to the queue event and passes its payload on", async () => {

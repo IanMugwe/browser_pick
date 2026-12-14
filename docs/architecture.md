@@ -4,7 +4,7 @@ This document records how the codebase is actually structured and the
 decisions that shaped it. The README (§6, §8) is the specification; where
 the implementation deviates from it, the reason is recorded here.
 
-## Repository layout (as of Phase 4)
+## Repository layout (as of Phase 5)
 
 ```text
 browser_pick/
@@ -15,35 +15,41 @@ browser_pick/
 │   │   ├── App.tsx
 │   │   ├── pages/Router/   RouterPage (status screen or form) + RoutingForm
 │   │   ├── components/     RequestPreview, BrowserSelector, ProfileSelector, RememberChoice
-│   │   ├── hooks/          useBrowsers, usePendingRequest (live queue), useDefaultBrowser
-│   │   ├── utils/          url.ts (safe URL display), selection.ts (selection rules)
+│   │   ├── hooks/          useBrowsers, usePendingRequest (live queue), useDefaultBrowser, useRouting
+│   │   ├── utils/          url.ts (safe URL display), selection.ts (selection rules), text.ts
 │   │   ├── services/       typed wrappers around Tauri IPC (only place that calls invoke)
 │   │   ├── types/          TypeScript mirrors of Rust IPC types (app, browser, request, error)
 │   │   ├── styles/         global CSS variables (light/dark), shared option-list styles
 │   │   └── test/           Vitest setup, test fixtures
 │   └── src-tauri/          Rust backend
 │       ├── src/
-│       │   ├── lib.rs          configure() (state + commands) + run() (link events)
+│       │   ├── lib.rs          configure() (state + commands) + run() (preferences, link events)
 │       │   ├── main.rs         binary entry point
 │       │   ├── commands.rs     IPC commands exposed to the frontend
 │       │   ├── error.rs        AppError, serialized as { code, message }
+│       │   ├── launch.rs       checks a browser/profile choice, plans the launch
+│       │   ├── preferences.rs  saved preferences (local JSON, README §9)
+│       │   ├── system.rs       System trait: discovery + launching (faked in IPC tests)
 │       │   ├── browsers/       OS-independent discovery logic
 │       │   │   ├── mod.rs      models, BrowserAdapter + AppLocator traits, discover()
 │       │   │   ├── chromium.rs Chrome, Brave
 │       │   │   ├── firefox.rs
 │       │   │   └── safari.rs
 │       │   ├── router/         incoming links
-│       │   │   ├── mod.rs      receive_urls(), queue event, window focus
-│       │   │   ├── validation.rs  http/https only, host required, length cap
-│       │   │   └── queue.rs    RequestQueue, revisioned QueueSnapshot
+│       │   │   ├── mod.rs      receive_urls(), queue event, window show/hide
+│       │   │   ├── validation.rs  http/https only, host required, length cap, local addresses
+│       │   │   ├── queue.rs    RequestQueue with per-request state, revisioned QueueSnapshot
+│       │   │   └── dispatch.rs remembered choice → open automatically, else ask the user
 │       │   └── platform/       OS integration
-│       │       └── macos.rs    app lookup, Application Support path, default browser
+│       │       └── macos.rs    app lookup, Application Support path, default browser, launching
 │       ├── tests/ipc.rs        IPC integration tests (Tauri mock runtime)
 │       ├── examples/discover.rs  prints discovery results for manual checks
+│       ├── examples/launch.rs    runs the real launcher for manual checks
 │       ├── capabilities/   permission grants for webview windows
 │       ├── Info.plist      merged into the bundle: declares http/https URL types
 │       └── tauri.conf.json
-└── docs/                   architecture, browser integration, progress log
+├── scripts/install.sh      builds, installs, registers and makes Browser Pick the default browser
+└── docs/                   architecture, browser integration, installation, progress log
 ```
 
 ## Frontend ↔ backend boundary
@@ -58,7 +64,8 @@ browser_pick/
   `configure()` holds that list (and the managed state) and is shared by
   the app and the IPC integration tests, so tests exercise exactly what
   ships. Current commands: `get_app_info`, `discover_browsers`,
-  `get_queue`, `finish_request`, `get_default_browser_status`,
+  `get_queue`, `finish_request`, `open_request`, `get_routing`,
+  `ask_every_time`, `get_default_browser_status`,
   `set_as_default_browser`. Commands that read files or wait on macOS are
   `async`, so they run off the main thread.
 - Events (backend → frontend): only `routing-queue-changed`, carrying a
@@ -125,9 +132,7 @@ Details per browser are in `docs/browser-integration.md`.
 - **Debug diagnostics:** debug builds print one line per delivery and per
   queue read, with counts only, never URLs. They are compiled out of
   release builds (`cfg!(debug_assertions)`).
-- **Deferred to Phase 5 (README §10):** distinguishing OAuth callbacks
-  (for example `http://localhost:…` links opened by CLI tools) from
-  ordinary links. Such links are currently queued like any other web link.
+- **Local addresses (README §10):** see "Opening links" below.
 
 ## Selection interface (Phase 3)
 
@@ -203,35 +208,110 @@ Details per browser are in `docs/browser-integration.md`.
 
 ## Decisions
 
-| #   | Decision                                                    | Reason                                                                                                                                                                                         |
-| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | pnpm workspace with `apps/desktop`                          | Matches README §8; leaves room for further packages.                                                                                                                                           |
-| D2  | `packages/shared` deferred                                  | Only one TypeScript consumer exists, and Rust is the source of truth for data models. Revisit when a second consumer appears, or generate TS types from Rust.                                  |
-| D3  | Styling: CSS Modules + CSS custom properties                | No extra dependencies (README §16.5); system font and light/dark support fit macOS conventions.                                                                                                |
-| D4  | Bundle identifier `dev.browserpick.desktop`                 | Launch Services keys URL-handler registration on this ID, so it should be stable before Phase 4. Change it now if a different ID is wanted.                                                    |
-| D5  | Feature modules are added in the phase that implements them | Avoids empty or placeholder modules (README §16, "Implementation discipline").                                                                                                                 |
-| D6  | `error.rs` added in Phase 2                                 | Introduced with the first fallible command (`discover_browsers`), as planned in Phase 1.                                                                                                       |
-| D7  | Removed `tauri-plugin-opener` from the template             | Not required. Opening URLs will go through the dedicated browser launcher, never a generic opener.                                                                                             |
-| D8  | Bundle target `app` only                                    | A `.dmg` installer is not needed until distribution.                                                                                                                                           |
-| D9  | Product renamed to **Browser Pick** (2026-12-13)            | Agreed project name. Applied to README, product name, identifier, crate, packages and UI, before Phase 4 registers the identifier with Launch Services.                                        |
-| D10 | Empty capability set; separate dev/production CSP           | Least privilege (README §11.9). See "Security configuration".                                                                                                                                  |
-| D11 | Launch Services via `objc2-app-kit`/`objc2-foundation`      | Supported system API for locating apps by bundle ID. Same versions Tauri already uses; only the needed features enabled. Rejected: `mdfind` (depends on Spotlight indexing, spawns a process). |
-| D12 | Safari reported with `ProfileSupport::Unsupported`          | No supported way to open a URL in a chosen Safari profile, and its profile data is inside Safari's sandbox. See `docs/browser-integration.md`.                                                 |
-| D13 | Firefox profile identifier is the `profiles.ini` `Path`     | Profile names are not guaranteed unique; the path is. Launching will use `--profile <dir>`.                                                                                                    |
-| D14 | Profiles of a browser that is not installed are not read    | They cannot be launched, so listing them would be misleading. (This Mac has a leftover Firefox `profiles.ini` with no Firefox installed.)                                                      |
-| D15 | Tauri `test` feature as a dev-dependency only               | Lets `tests/ipc.rs` run commands through the real IPC pipeline. Verified absent from the normal dependency graph.                                                                              |
-| D16 | Only installed browsers and available profiles are offered  | README §5.4 B and C ("installed and supported browsers", "available profiles"). Missing ones can't be opened.                                                                                  |
-| D17 | Preselect the first browser and its first profile           | One keypress (Enter) opens the link. Remembered choices (Phase 5) will replace this default.                                                                                                   |
-| D18 | Development preview via `VITE_PREVIEW_URL`                  | The only way to see the form before Phase 4 delivers real links. Dev builds only, clearly labelled, compiled out of production.                                                                |
-| D19 | `@testing-library/user-event` added (dev only)              | Realistic click and keyboard tests for the form.                                                                                                                                               |
-| D20 | Receive links via Tauri's `RunEvent::Opened`, no plugin     | Built into Tauri on macOS. `tauri-plugin-deep-link` targets custom schemes and adds nothing for http/https.                                                                                    |
-| D21 | No HTML document types in `Info.plist`                      | Claiming `public.html` would route local HTML files to Browser Pick, which only opens web links.                                                                                               |
-| D22 | Invalid links are queued as rejections                      | README §5.8 asks for clear errors; queuing keeps one-at-a-time handling, and the URL itself is dropped.                                                                                        |
-| D23 | Queue limit of 100 waiting links                            | Bounds memory under a flood of links; far beyond normal use.                                                                                                                                   |
-| D24 | Revisioned queue snapshots                                  | Command replies and events can arrive in either order; the revision lets the window keep the newest state.                                                                                     |
-| D25 | Event permissions: listen and unlisten only                 | The narrowest grant that lets the window hear about new links.                                                                                                                                 |
-| D26 | "Make default" uses the macOS API with its own prompt       | Supported mechanism; the user always confirms (README §16: don't bypass OS restrictions).                                                                                                      |
-| D27 | Debug-only receive/read diagnostics (counts only)           | Lets link delivery be verified from a log without showing windows or logging URLs.                                                                                                             |
+| #   | Decision                                                      | Reason                                                                                                                                                                                         |
+| --- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | pnpm workspace with `apps/desktop`                            | Matches README §8; leaves room for further packages.                                                                                                                                           |
+| D2  | `packages/shared` deferred                                    | Only one TypeScript consumer exists, and Rust is the source of truth for data models. Revisit when a second consumer appears, or generate TS types from Rust.                                  |
+| D3  | Styling: CSS Modules + CSS custom properties                  | No extra dependencies (README §16.5); system font and light/dark support fit macOS conventions.                                                                                                |
+| D4  | Bundle identifier `dev.browserpick.desktop`                   | Launch Services keys URL-handler registration on this ID, so it should be stable before Phase 4. Change it now if a different ID is wanted.                                                    |
+| D5  | Feature modules are added in the phase that implements them   | Avoids empty or placeholder modules (README §16, "Implementation discipline").                                                                                                                 |
+| D6  | `error.rs` added in Phase 2                                   | Introduced with the first fallible command (`discover_browsers`), as planned in Phase 1.                                                                                                       |
+| D7  | Removed `tauri-plugin-opener` from the template               | Not required. Opening URLs will go through the dedicated browser launcher, never a generic opener.                                                                                             |
+| D8  | Bundle target `app` only                                      | A `.dmg` installer is not needed until distribution.                                                                                                                                           |
+| D9  | Product renamed to **Browser Pick** (2026-12-13)              | Agreed project name. Applied to README, product name, identifier, crate, packages and UI, before Phase 4 registers the identifier with Launch Services.                                        |
+| D10 | Empty capability set; separate dev/production CSP             | Least privilege (README §11.9). See "Security configuration".                                                                                                                                  |
+| D11 | Launch Services via `objc2-app-kit`/`objc2-foundation`        | Supported system API for locating apps by bundle ID. Same versions Tauri already uses; only the needed features enabled. Rejected: `mdfind` (depends on Spotlight indexing, spawns a process). |
+| D12 | Safari reported with `ProfileSupport::Unsupported`            | No supported way to open a URL in a chosen Safari profile, and its profile data is inside Safari's sandbox. See `docs/browser-integration.md`.                                                 |
+| D13 | Firefox profile identifier is the `profiles.ini` `Path`       | Profile names are not guaranteed unique; the path is. Launching will use `--profile <dir>`.                                                                                                    |
+| D14 | Profiles of a browser that is not installed are not read      | They cannot be launched, so listing them would be misleading. (This Mac has a leftover Firefox `profiles.ini` with no Firefox installed.)                                                      |
+| D15 | Tauri `test` feature as a dev-dependency only                 | Lets `tests/ipc.rs` run commands through the real IPC pipeline. Verified absent from the normal dependency graph.                                                                              |
+| D16 | Only installed browsers and available profiles are offered    | README §5.4 B and C ("installed and supported browsers", "available profiles"). Missing ones can't be opened.                                                                                  |
+| D17 | Preselect the first browser and its first profile             | One keypress (Enter) opens the link. Remembered choices (Phase 5) will replace this default.                                                                                                   |
+| D18 | Development preview via `VITE_PREVIEW_URL`                    | The only way to see the form before Phase 4 delivers real links. Dev builds only, clearly labelled, compiled out of production.                                                                |
+| D19 | `@testing-library/user-event` added (dev only)                | Realistic click and keyboard tests for the form.                                                                                                                                               |
+| D20 | Receive links via Tauri's `RunEvent::Opened`, no plugin       | Built into Tauri on macOS. `tauri-plugin-deep-link` targets custom schemes and adds nothing for http/https.                                                                                    |
+| D21 | No HTML document types in `Info.plist`                        | Claiming `public.html` would route local HTML files to Browser Pick, which only opens web links.                                                                                               |
+| D22 | Invalid links are queued as rejections                        | README §5.8 asks for clear errors; queuing keeps one-at-a-time handling, and the URL itself is dropped.                                                                                        |
+| D23 | Queue limit of 100 waiting links                              | Bounds memory under a flood of links; far beyond normal use.                                                                                                                                   |
+| D24 | Revisioned queue snapshots                                    | Command replies and events can arrive in either order; the revision lets the window keep the newest state.                                                                                     |
+| D25 | Event permissions: listen and unlisten only                   | The narrowest grant that lets the window hear about new links.                                                                                                                                 |
+| D26 | "Make default" uses the macOS API with its own prompt         | Supported mechanism; the user always confirms (README §16: don't bypass OS restrictions).                                                                                                      |
+| D27 | Debug-only receive/read diagnostics (counts only)             | Lets link delivery be verified from a log without showing windows or logging URLs.                                                                                                             |
+| D28 | Launch through `NSWorkspace`, not `open` or the executable    | No shell or argument parsing; the URL goes straight to the chosen app, so it can't loop back to Browser Pick when Browser Pick is the default browser; macOS reports success or failure.       |
+| D29 | New instance for profile launches                             | Arguments only reach a browser at process start. Chromium and Firefox pass the request to the running copy, which opens the URL in the requested profile.                                      |
+| D30 | Re-check every choice against fresh discovery                 | Ids come from the webview or a file; a removed browser or profile is reported, never launched blindly.                                                                                         |
+| D31 | A failed or impossible remembered choice falls back to asking | The link is never lost, and the saved choice is never changed silently (README §5.5).                                                                                                          |
+| D32 | Local addresses are labelled, not held back                   | The callback reaches the local server from any browser; delaying it could break the sign-in (README §10).                                                                                      |
+| D33 | `System` trait for discovery and launching                    | Lets IPC tests run the real commands and dispatcher with fake browsers, without opening anything.                                                                                              |
+
+## Opening links (Phase 5)
+
+- **Request states** (`router/queue.rs`): only the oldest request is
+  handled. It is `pending` on arrival, then `ask` (shown to the user) or
+  `opening` (a launch is running), and is removed once opened, cancelled
+  or dismissed. `begin_opening` succeeds once per attempt, so a double
+  click or a click during an automatic launch can't open a link twice. A
+  failed launch moves the request back to `ask` with a notice, so one
+  failure never blocks the links behind it.
+- **Dispatch** (`router/dispatch.rs`): after links arrive, and after the
+  user deals with one, the head request is dispatched. In Ask Every Time
+  mode it is handed to the user and the window is shown. With a
+  remembered choice it is opened without showing the window, on a
+  background thread (discovery reads files; launching waits for macOS).
+  One dispatch runs at a time; a request made meanwhile makes it go round
+  again. Rejected links are always shown to the user.
+- **Checking a choice** (`launch::resolve_selection`): the frontend and
+  the preferences file supply only ids. Each open re-runs discovery and
+  checks that the browser is known and installed, that the profile belongs
+  to that browser and is available, and that the browser supports
+  profiles at all. Problems become `SelectionError`s, whose messages name
+  the browser or profile but never the link.
+- **Launch plans** (`launch::plan_launch`, README §5.3):
+  - Chromium with a profile: new instance with
+    `--profile-directory=<dir>` and the URL.
+  - Firefox with a profile: new instance with `--profile <path>` and the URL.
+  - No profile (and Safari, always): the URL is opened in that app.
+- **Launching** (`platform::macos::launch`): `NSWorkspace`
+  `openApplicationAtURL:configuration:completionHandler:` (with
+  arguments) or `openURLs:withApplicationAtURL:configuration:…` (URL
+  only). Each argument is a separate string, with no shell. The URL is
+  passed straight to the chosen app, so it never comes back to Browser
+  Pick even when Browser Pick is the default browser. The result is
+  awaited for up to 30 seconds.
+- **Remembered choice** (`preferences.rs`, README §5.5, §9): local JSON at
+  `~/Library/Application Support/dev.browserpick.desktop/preferences.json`
+  in the README §9 shape. Written only when the user ticks "Remember my
+  choice" and the link opens, or clicks "Ask Every Time". Writes are
+  atomic (temporary file, then rename). If the remembered browser or
+  profile can't be used, Browser Pick asks and says why, but never
+  changes the saved choice. A damaged file means "ask every time", is
+  reported on the status screen, and is replaced only when the user next
+  saves a choice.
+- **Security preferences:** `allowHttp` and `allowHttps` are enforced when
+  links arrive (rejected as `schemeDisabled`). `logUrls` is accepted but
+  has no effect: Browser Pick never logs URLs (README §11).
+- **Local addresses (README §10):** links to `localhost`, `*.localhost`,
+  `127.0.0.0/8` or `::1` are marked `local`, and the form says so. Such a
+  link is usually the last step of a sign-in started by a CLI tool or an
+  app. The local server receives the callback whichever browser opens it,
+  so these links are routed like any other (including with a remembered
+  choice) rather than held back. Custom schemes would be added in
+  `router/validation.rs` (README §10: extension point).
+- **Window:** once the last waiting link is handled, the window hides and
+  the app keeps running (the Dock icon shows it again). Closing the window
+  still quits; menu-bar behaviour is Phase 6.
+- **Terminal install** (`scripts/install.sh`, `docs/installation.md`):
+  builds the release bundle, copies it with `ditto`, registers it with
+  `lsregister`, then runs the installed app with `--make-default`. In that
+  mode the app hides its window, calls the same
+  `set_as_default_browser` as the button (macOS shows its confirmation),
+  prints the result and exits with 0 or 1. It runs inside the normal app
+  so the main thread keeps the event loop going while macOS waits for an
+  answer.
+- **`System` trait** (`system.rs`): discovery and launching sit behind one
+  trait. The app uses `MacSystem`; the IPC tests use a fake that records
+  launch plans, so the whole open-a-link flow is tested through real IPC
+  without opening anything.
 
 ## Module mapping to README §8
 
@@ -244,7 +324,7 @@ README §6 are unchanged.
 | --------------------------------- | ---------------------------------------------------- |
 | `browser_discovery.rs`            | `browsers/mod.rs` (`discover`) + `platform/macos.rs` |
 | `profile_manager.rs`              | `browsers/{chromium,firefox,safari}.rs` adapters     |
-| `browser_launcher.rs`             | Phase 5, planned on the same adapters                |
+| `browser_launcher.rs`             | `launch.rs` (plans) + `platform/macos.rs` (launch)   |
 | `url_handler.rs`                  | `lib.rs::run` (`RunEvent::Opened`) + `Info.plist`    |
 | `router.rs`, `request_manager.rs` | `router/{mod,validation,queue}.rs`                   |
-| `preferences.rs`                  | Phase 5                                              |
+| `preferences.rs`                  | `preferences.rs`                                     |

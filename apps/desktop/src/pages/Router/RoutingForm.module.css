@@ -79,3 +79,43 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choices:disabled {
+  opacity: 0.6;
+}
+
+.local {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.notice,
+.error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.secondary:disabled {
+  opacity: 0.5;
+}

@@ -7,10 +7,13 @@ use serde::Serialize;
 
 use tauri::{AppHandle, Runtime, State};
 
-use crate::browsers::{self, Browser, DiscoveryContext};
+use crate::browsers::Browser;
 use crate::error::AppError;
+use crate::launch::{plan_launch, resolve_selection};
 use crate::platform::{self, DefaultBrowserStatus};
+use crate::preferences::{PreferencesStore, RememberedChoice, RoutingMode};
 use crate::router::{self, QueueSnapshot, SharedQueue};
+use crate::system::SharedSystem;
 
 /// Basic application metadata shown in the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,24 +34,14 @@ impl AppInfo {
 
 /// Returns the application name and version from `tauri.conf.json`.
 #[tauri::command]
-pub fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
+pub fn get_app_info<R: Runtime>(app: AppHandle<R>) -> AppInfo {
     AppInfo::from_package_info(app.package_info())
 }
 
 /// Discovers supported browsers and their profiles (README §5.2, §5.3).
-///
-/// Runs off the main thread (`async`) because it reads files from disk.
 #[tauri::command(async)]
-pub fn discover_browsers() -> Result<Vec<Browser>, AppError> {
-    let ctx = DiscoveryContext {
-        app_support_dir: platform::application_support_dir()
-            .ok_or(AppError::AppSupportDirUnavailable)?,
-    };
-    Ok(browsers::discover(
-        &browsers::supported_adapters(),
-        &platform::SystemAppLocator,
-        &ctx,
-    ))
+pub fn discover_browsers(system: State<'_, SharedSystem>) -> Result<Vec<Browser>, AppError> {
+    system.discover_browsers()
 }
 
 /// The queue state: the link the user should be asked about now, if any
@@ -68,8 +61,8 @@ pub fn get_queue(queue: State<'_, SharedQueue>) -> QueueSnapshot {
     queue.snapshot()
 }
 
-/// Removes a request once the user has dealt with it (opened, cancelled or
-/// dismissed), and announces the next one. Returns false if it was already
+/// Removes a request without opening it (Cancel, or Dismiss for a rejected
+/// link), then moves on to the next one. Returns false if it was already
 /// gone.
 #[tauri::command]
 pub fn finish_request<R: Runtime>(
@@ -83,8 +76,98 @@ pub fn finish_request<R: Runtime>(
     };
     if removed {
         router::notify_queue_changed(&app, snapshot);
+        router::after_user_finished(&app);
     }
     removed
+}
+
+/// Opens the waiting link `id` in the chosen browser and profile (README
+/// §5.1 step 6, §5.4 E), and saves the choice if `remember` is set (§5.5).
+///
+/// The choice is checked against freshly discovered browsers; the frontend
+/// sends only ids. If launching fails, the link stays in the queue so the
+/// user can try again or choose another browser.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+pub fn open_request<R: Runtime>(
+    app: AppHandle<R>,
+    queue: State<'_, SharedQueue>,
+    system: State<'_, SharedSystem>,
+    preferences: State<'_, PreferencesStore>,
+    id: u64,
+    browser_id: String,
+    profile_id: Option<String>,
+    remember: bool,
+) -> Result<(), AppError> {
+    let browsers = system.discover_browsers()?;
+    let (browser, profile) = resolve_selection(&browsers, &browser_id, profile_id.as_deref())
+        .map_err(AppError::Selection)?;
+
+    let url = router::lock(&queue)
+        .begin_opening(id, false)
+        .ok_or(AppError::RequestNotFound)?;
+    router::notify_queue_changed(&app, router::lock(&queue).snapshot());
+
+    if system.launch(&plan_launch(browser, profile, &url)).is_err() {
+        let snapshot = {
+            let mut q = router::lock(&queue);
+            q.ask_user(id, None);
+            q.snapshot()
+        };
+        router::notify_queue_changed(&app, snapshot);
+        return Err(AppError::LaunchFailed(browser.name.clone()));
+    }
+
+    let snapshot = {
+        let mut q = router::lock(&queue);
+        q.finish(id);
+        q.snapshot()
+    };
+    router::notify_queue_changed(&app, snapshot);
+
+    let saved = if remember {
+        let profile_id = profile.map(|p| p.id.as_str());
+        preferences
+            .update(|p| p.remember(&browser.id, profile_id))
+            .map(|_| ())
+    } else {
+        Ok(())
+    };
+    router::after_user_finished(&app);
+    saved.map_err(AppError::ChoiceNotSaved)
+}
+
+/// How links are routed, for display.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutingView {
+    pub routing_mode: RoutingMode,
+    pub remembered: Option<RememberedChoice>,
+    /// Set when the saved preferences couldn't be read.
+    pub problem: Option<String>,
+}
+
+fn routing_view(store: &PreferencesStore) -> RoutingView {
+    let prefs = store.get();
+    RoutingView {
+        routing_mode: prefs.preferences.routing_mode,
+        remembered: prefs.remembered(),
+        problem: store.load_problem().map(|e| e.to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn get_routing(preferences: State<'_, PreferencesStore>) -> RoutingView {
+    routing_view(&preferences)
+}
+
+/// Forgets the remembered choice and asks every time again (README §5.5).
+#[tauri::command]
+pub fn ask_every_time(preferences: State<'_, PreferencesStore>) -> Result<RoutingView, AppError> {
+    preferences
+        .update(|p| p.ask_every_time())
+        .map_err(AppError::Preferences)?;
+    Ok(routing_view(&preferences))
 }
 
 /// Whether Browser Pick is the default web browser.

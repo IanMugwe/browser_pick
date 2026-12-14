@@ -148,3 +148,65 @@ fn set_default_for_scheme(app_url: &NSURL, scheme: &str) -> Result<(), DefaultBr
         Err(_) => Err(DefaultBrowserError::TimedOut),
     }
 }
+
+// ---------------------------------------------------------------------------
+// Launching browsers (README §5.1 step 6, §11.7, §11.8)
+// ---------------------------------------------------------------------------
+
+use objc2_app_kit::{NSRunningApplication, NSWorkspaceOpenConfiguration};
+use objc2_foundation::NSArray;
+
+use crate::launch::{LaunchError, LaunchPlan};
+
+/// How long to wait for macOS to report whether a launch worked.
+const LAUNCH_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Opens a browser through Launch Services. No shell is involved: the URL
+/// and every argument are passed to macOS as separate strings.
+pub fn launch(plan: &LaunchPlan) -> Result<(), LaunchError> {
+    let workspace = NSWorkspace::sharedWorkspace();
+    let config = NSWorkspaceOpenConfiguration::configuration();
+    config.setActivates(true);
+
+    let (tx, rx) = mpsc::sync_channel::<bool>(1);
+    let completion = RcBlock::new(
+        move |_app: *mut NSRunningApplication, error: *mut NSError| {
+            let _ = tx.try_send(error.is_null());
+        },
+    );
+
+    match plan {
+        LaunchPlan::OpenUrl { app_path, url } => {
+            let app_url = NSURL::from_directory_path(app_path).ok_or(LaunchError::Invalid)?;
+            let link =
+                NSURL::URLWithString(&NSString::from_str(url)).ok_or(LaunchError::Invalid)?;
+            let links = NSArray::from_retained_slice(&[link]);
+            workspace.openURLs_withApplicationAtURL_configuration_completionHandler(
+                &links,
+                &app_url,
+                &config,
+                Some(&completion),
+            );
+        }
+        LaunchPlan::WithArguments { app_path, args } => {
+            let app_url = NSURL::from_directory_path(app_path).ok_or(LaunchError::Invalid)?;
+            let args: Vec<Retained<NSString>> =
+                args.iter().map(|a| NSString::from_str(a)).collect();
+            config.setArguments(&NSArray::from_retained_slice(&args));
+            // A new instance receives the arguments even when the browser is
+            // already running; the browser hands them to the running copy.
+            config.setCreatesNewApplicationInstance(true);
+            workspace.openApplicationAtURL_configuration_completionHandler(
+                &app_url,
+                &config,
+                Some(&completion),
+            );
+        }
+    }
+
+    match rx.recv_timeout(LAUNCH_TIMEOUT) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(LaunchError::Failed),
+        Err(_) => Err(LaunchError::TimedOut),
+    }
+}

@@ -5,20 +5,22 @@ its verification evidence.
 
 ## Status overview
 
-| Phase | Name                       | Status                   |
-| ----- | -------------------------- | ------------------------ |
-| 1     | Project Foundation         | ✅ Complete (2026-12-13) |
-| 2     | Browser Discovery          | ✅ Complete (2026-12-14) |
-| 3     | Browser Selection UI       | ✅ Complete (2026-12-14) |
-| 4     | URL Interception           | ✅ Complete (2026-12-14) |
-| 5     | Browser Routing            | ⏳ Pending               |
-| 6     | Menu-bar Integration       | ⏳ Pending               |
-| 7     | Developer Workflow Testing | ⏳ Pending               |
-| 8     | Advanced Features          | ⏳ Pending               |
+| Phase | Name                       | Status                                     |
+| ----- | -------------------------- | ------------------------------------------ |
+| 1     | Project Foundation         | ✅ Complete (2026-12-13)                   |
+| 2     | Browser Discovery          | ✅ Complete (2026-12-14)                   |
+| 3     | Browser Selection UI       | ✅ Complete (2026-12-14)                   |
+| 4     | URL Interception           | ✅ Complete (2026-12-14)                   |
+| 5     | Browser Routing            | 🔶 Implemented; real-browser check pending |
+| 6     | Menu-bar Integration       | ⏳ Pending                                 |
+| 7     | Developer Workflow Testing | ⏳ Pending                                 |
+| 8     | Advanced Features          | ⏳ Pending                                 |
 
 ## Currently in progress
 
-Nothing. Phase 5 (Browser Routing) is next, pending approval.
+Phase 5 (Browser Routing) is implemented, tested, committed and installed
+on the development Mac. Still to check by hand: links actually opening in
+each real browser and profile (see "Not verified by hand" under Phase 5).
 
 ## Phase 1 — Project Foundation
 
@@ -207,6 +209,60 @@ Real discovery result on the development Mac (profile names omitted here on purp
   (IPC `notRunningAsApp`) only.
 - Real links from VS Code, Claude Code and other apps: Phase 7.
 
+## Phase 5 — Browser Routing
+
+### Completed
+
+- `open_request` command: checks the choice against fresh discovery, opens
+  the link (README §5.1 step 6), keeps it waiting if the launch fails, and
+  saves the choice when "Remember my choice" is ticked.
+- `launch.rs`: choice checking (`SelectionError`) and launch plans for
+  Chromium (`--profile-directory`), Firefox (`--profile`) and URL-only.
+- `platform::macos::launch`: `NSWorkspace` with separate arguments, no
+  shell, result awaited (30 s).
+- `preferences.rs`: README §9 JSON in the app's config folder, atomic
+  writes, tolerant loading, damaged file reported and kept.
+- Remembered choice: links open automatically; if the browser or profile
+  can't be used, or the launch fails, Browser Pick asks and says why. The
+  saved choice is never changed silently. "Ask Every Time" on the status
+  screen resets it (`get_routing`, `ask_every_time`).
+- Request states (`pending`/`ask`/`opening`): no double opening, no link
+  lost after a failure.
+- `allowHttp`/`allowHttps` enforced; local addresses (`localhost`,
+  loopback) labelled as likely sign-in callbacks (README §10).
+- Window hides after the last link; Dock icon shows it again.
+- Frontend: busy state, launch and choice errors, backend notices, routing
+  panel; removed the Phase 4 "can't open links yet" warnings.
+- Terminal installation (requested 2026-12-14): `scripts/install.sh`
+  (`pnpm install:app`) builds, installs to `/Applications`, registers with
+  Launch Services and runs `Browser Pick --make-default`, which triggers
+  macOS's confirmation. See `docs/installation.md`.
+
+### Verification evidence (2026-12-14)
+
+| Check                                                                        | Result                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm check`                                                                 | Pass: format, typecheck, ESLint, clippy `-D warnings`                                                                                                                                                                                                                                                                                                                                                                    |
+| Rust unit tests                                                              | 74/74 passed (incl. 7 launch, 9 preferences, 19 queue, 7 validation)                                                                                                                                                                                                                                                                                                                                                     |
+| Rust IPC integration tests                                                   | 21/21 passed, 10 runs in a row: exact launch plans and URL, failed launch keeps the link, invalid choices refused without launching, only the current link can be opened, remembered choice opens later links automatically, fallbacks with notices, Ask Every Time, damaged preferences, `allowHttp: false`, local addresses                                                                                            |
+| Frontend tests                                                               | 83/83 passed (incl. busy state, launch failure and retry, choice errors, remember → routing panel, choice not saved, backend notice, local label, automatic opening, preview never opens, Ask Every Time, damaged preferences, failed reset)                                                                                                                                                                             |
+| Real launcher with a stand-in app (`examples/launch.rs`)                     | The app received `--profile-directory=Profile 1` and the URL as two arguments, byte for byte, including `$(…)`, `;`, `#` and encoded query values; nothing was executed. A missing app returned `Failed`.                                                                                                                                                                                                                |
+| Bundled debug app, remembered browser not installed                          | Link received, then "asking the user (remembered choice not used)"; nothing launched; one instance; the test token did not appear in the log                                                                                                                                                                                                                                                                             |
+| `scripts/install.sh --no-default --dest <scratch folder>`                    | Exit 0: dependencies, release build (5 min 23 s), install, registration; installed bundle declares http/https. Rerun with `--skip-build` replaced the copy. Test copy unregistered and deleted afterwards                                                                                                                                                                                                                |
+| Real install: `./scripts/install.sh --skip-build` (with the user's approval) | Exit 0. Installed to `/Applications`; the user confirmed the macOS dialog; Launch Services (`URLForApplicationToOpenURL`) reports `/Applications/Browser Pick.app` for http and https. A test link opened with `open https://example.com/…` started the installed Browser Pick. The `LSHandlers` preferences file still showed Chrome right afterwards, because macOS updates it later, so the API is the reliable check |
+| `--make-default` outside a bundle                                            | Prints that it needs the installed app; exit code 1                                                                                                                                                                                                                                                                                                                                                                      |
+| Installer option errors                                                      | Unknown option: message, usage, exit 2                                                                                                                                                                                                                                                                                                                                                                                   |
+| Clean-up                                                                     | Test preferences folder removed (it did not exist before); default http/https handler still `com.google.chrome`                                                                                                                                                                                                                                                                                                          |
+
+### Not verified by hand
+
+- **Opening a link in a real browser and profile.** That would open
+  windows in your browsers and add history to a real profile, so it waits
+  for your go-ahead. Needed: Chrome with a named profile, Chrome without a
+  profile, Brave, Safari, a running and a not-running browser.
+- Seeing the form's busy state, errors and the routing panel on screen.
+- Firefox launching: Firefox is not installed on this Mac.
+
 ## Known issues
 
 - The app icons are still the Tauri template defaults.
@@ -215,15 +271,17 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 ## Outstanding limitations (by design, at this phase)
 
-- No launching, saved preferences or menu-bar integration (Phases 5–6).
-  **While Browser Pick is the default browser, links are received but not
-  opened**; the app says so.
-- OAuth callback links (for example `http://localhost:…` opened by CLI
-  tools) are not yet treated differently from other links (README §10;
-  Phase 5).
-- Closing the window quits the app; the next link relaunches it (menu-bar
-  behaviour is Phase 6).
-- Remember My Choice is collected but not saved yet (Phase 5).
+- No menu-bar integration (Phase 6). Closing the window quits the app;
+  the next link relaunches it. After the last link the window hides, and
+  the Dock icon shows it again.
+- The remembered choice can be reset to Ask Every Time from the status
+  screen. Changing it to another browser means resetting, then ticking
+  "Remember my choice" on the next link. A settings screen is not built
+  yet (README §5.5 "configurable through application settings").
+- Custom URI schemes (README §10) are not accepted; the extension point
+  is `router/validation.rs`.
+- The window appears at launch even when a remembered choice opens the
+  link automatically (Phase 6 makes the app start hidden).
 - Safari profiles cannot be targeted (no supported mechanism).
 - Firefox profiles that exist only in Firefox's newer profile manager (not
   in `profiles.ini`) are not discovered.
@@ -237,9 +295,10 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 - Firefox launching cannot be tested on this machine until Firefox is
   installed.
-- The system default http/https handler is `com.google.chrome`. If Browser
-  Pick is made the default for testing, switch back in System Settings ›
-  Desktop & Dock › Default web browser.
+- Since 2026-12-14 Browser Pick (installed in `/Applications`) is the
+  system default http/https handler, at the user's request. The previous
+  default was Google Chrome. To switch back: System Settings › Desktop &
+  Dock › Default web browser.
 - When the default-browser prompt is first tried for real, check whether
   macOS asks once (http) or twice (http, then https).
 - URL-handler behaviour can only be tested from a bundled `.app`, not from

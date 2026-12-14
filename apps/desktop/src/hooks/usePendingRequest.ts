@@ -9,6 +9,8 @@ export interface PendingRequestState {
   preview: boolean;
   /** Removes the current request; the next one (if any) replaces it. */
   finish: (id: number) => void;
+  /** Hides a request the backend has already removed (opened or gone). */
+  forget: (id: number) => void;
 }
 
 const EMPTY: QueueSnapshot = { revision: -1, current: null };
@@ -76,15 +78,29 @@ export function usePendingRequest(): PendingRequestState {
     [preview],
   );
 
-  if (preview) return { request: preview, preview: true, finish };
+  const forget = useCallback((id: number) => {
+    setFinished((ids) => new Set(ids).add(id));
+  }, []);
+
+  if (preview) return { request: preview, preview: true, finish, forget };
   const current = snapshot.current;
   const request = current && !finished.has(current.id) ? current : null;
-  return { request, preview: false, finish };
+  return { request, preview: false, finish, forget };
 }
 
 function devPreviewRequest(): CurrentRequest | null {
   if (!import.meta.env.DEV) return null;
   const url: unknown = import.meta.env.VITE_PREVIEW_URL;
   if (typeof url !== "string" || url === "") return null;
-  return { kind: "link", id: -1, receivedAt: Date.now(), pending: 1, url };
+  return {
+    kind: "link",
+    id: -1,
+    receivedAt: Date.now(),
+    pending: 1,
+    state: "ask",
+    automatic: false,
+    notice: null,
+    url,
+    local: false,
+  };
 }

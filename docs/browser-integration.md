@@ -1,7 +1,7 @@
 # Browser Integration
 
 How Browser Pick finds each supported browser and its profiles on macOS
-(README §5.2, §5.3). Launching (Phase 5) will be added here when built.
+(README §5.2, §5.3), and how it opens links in them (Phase 5).
 
 ## Summary
 
@@ -67,6 +67,28 @@ Browser Pick therefore reports Safari as installed with
 `profileSupport: "unsupported"` and no profiles. Links will open in
 whichever profile Safari chooses. Working around this would mean
 bypassing OS restrictions, which README §16 forbids.
+
+## Opening links
+
+All launches go through `NSWorkspace` (see `platform/macos.rs`). Each
+argument is a separate string, with no shell, and the URL is passed
+exactly as received.
+
+| Browser       | With a profile                                               | Without a profile     |
+| ------------- | ------------------------------------------------------------ | --------------------- |
+| Chrome, Brave | New instance: `--profile-directory=<directory name>` `<url>` | URL opened in the app |
+| Firefox       | New instance: `--profile` `<absolute profile path>` `<url>`  | URL opened in the app |
+| Safari        | Not possible (no supported mechanism)                        | URL opened in the app |
+
+- A "new instance" is started with `createsNewApplicationInstance`,
+  because arguments only reach a browser when its process starts. Chromium
+  and Firefox forward the request to the copy already running, so no
+  second browser stays open.
+- Before every launch, the choice is checked against fresh discovery (see
+  `launch::resolve_selection`).
+- To check the launcher by hand:
+  `cargo run --example launch -- "/Applications/Google Chrome.app" "--profile-directory=Default" "https://example.com/"`
+  (one argument after the app means "open this URL").
 
 ## Checking discovery on a Mac
 
