@@ -39,6 +39,39 @@
   margin: 0;
 }
 
+.notice p + p,
+.notice p + .button {
+  margin-top: var(--space-2);
+}
+
+.strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.button {
+  padding: 5px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--color-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .previewBanner {
   position: fixed;
   top: 0;

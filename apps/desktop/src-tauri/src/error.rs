@@ -6,16 +6,39 @@
 
 use serde::Serialize;
 
+use crate::platform::DefaultBrowserError;
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum AppError {
     #[error("the user's Application Support folder could not be found")]
     AppSupportDirUnavailable,
+    #[error(
+        "Browser Pick can only become the default browser when it runs as an installed app, not in development mode"
+    )]
+    NotRunningAsApp,
+    #[error("macOS didn't change the default browser")]
+    DefaultBrowserNotChanged,
+    #[error("macOS didn't answer in time, so the default browser wasn't changed")]
+    DefaultBrowserTimedOut,
 }
 
 impl AppError {
     fn code(&self) -> &'static str {
         match self {
             AppError::AppSupportDirUnavailable => "appSupportDirUnavailable",
+            AppError::NotRunningAsApp => "notRunningAsApp",
+            AppError::DefaultBrowserNotChanged => "defaultBrowserNotChanged",
+            AppError::DefaultBrowserTimedOut => "defaultBrowserTimedOut",
+        }
+    }
+}
+
+impl From<DefaultBrowserError> for AppError {
+    fn from(err: DefaultBrowserError) -> Self {
+        match err {
+            DefaultBrowserError::NotBundled => AppError::NotRunningAsApp,
+            DefaultBrowserError::Declined => AppError::DefaultBrowserNotChanged,
+            DefaultBrowserError::TimedOut => AppError::DefaultBrowserTimedOut,
         }
     }
 }
@@ -42,6 +65,26 @@ mod tests {
                 "code": "appSupportDirUnavailable",
                 "message": "the user's Application Support folder could not be found"
             })
+        );
+    }
+
+    #[test]
+    fn default_browser_errors_map_to_distinct_codes() {
+        let codes: Vec<_> = [
+            DefaultBrowserError::NotBundled,
+            DefaultBrowserError::Declined,
+            DefaultBrowserError::TimedOut,
+        ]
+        .into_iter()
+        .map(|e| AppError::from(e).code())
+        .collect();
+        assert_eq!(
+            codes,
+            [
+                "notRunningAsApp",
+                "defaultBrowserNotChanged",
+                "defaultBrowserTimedOut"
+            ]
         );
     }
 }

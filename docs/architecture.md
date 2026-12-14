@@ -4,7 +4,7 @@ This document records how the codebase is actually structured and the
 decisions that shaped it. The README (§6, §8) is the specification; where
 the implementation deviates from it, the reason is recorded here.
 
-## Repository layout (as of Phase 3)
+## Repository layout (as of Phase 4)
 
 ```text
 browser_pick/
@@ -15,15 +15,15 @@ browser_pick/
 │   │   ├── App.tsx
 │   │   ├── pages/Router/   RouterPage (status screen or form) + RoutingForm
 │   │   ├── components/     RequestPreview, BrowserSelector, ProfileSelector, RememberChoice
-│   │   ├── hooks/          useBrowsers (discovery), usePendingRequest (waiting link)
+│   │   ├── hooks/          useBrowsers, usePendingRequest (live queue), useDefaultBrowser
 │   │   ├── utils/          url.ts (safe URL display), selection.ts (selection rules)
 │   │   ├── services/       typed wrappers around Tauri IPC (only place that calls invoke)
-│   │   ├── types/          TypeScript mirrors of Rust IPC types (app, browser, error)
+│   │   ├── types/          TypeScript mirrors of Rust IPC types (app, browser, request, error)
 │   │   ├── styles/         global CSS variables (light/dark), shared option-list styles
 │   │   └── test/           Vitest setup, test fixtures
 │   └── src-tauri/          Rust backend
 │       ├── src/
-│       │   ├── lib.rs          register_commands() + run()
+│       │   ├── lib.rs          configure() (state + commands) + run() (link events)
 │       │   ├── main.rs         binary entry point
 │       │   ├── commands.rs     IPC commands exposed to the frontend
 │       │   ├── error.rs        AppError, serialized as { code, message }
@@ -32,11 +32,16 @@ browser_pick/
 │       │   │   ├── chromium.rs Chrome, Brave
 │       │   │   ├── firefox.rs
 │       │   │   └── safari.rs
+│       │   ├── router/         incoming links
+│       │   │   ├── mod.rs      receive_urls(), queue event, window focus
+│       │   │   ├── validation.rs  http/https only, host required, length cap
+│       │   │   └── queue.rs    RequestQueue, revisioned QueueSnapshot
 │       │   └── platform/       OS integration
-│       │       └── macos.rs    Launch Services app lookup, Application Support path
+│       │       └── macos.rs    app lookup, Application Support path, default browser
 │       ├── tests/ipc.rs        IPC integration tests (Tauri mock runtime)
 │       ├── examples/discover.rs  prints discovery results for manual checks
 │       ├── capabilities/   permission grants for webview windows
+│       ├── Info.plist      merged into the bundle: declares http/https URL types
 │       └── tauri.conf.json
 └── docs/                   architecture, browser integration, progress log
 ```
@@ -50,10 +55,14 @@ browser_pick/
   TypeScript mirror in `src/types/` with a comment pointing at the Rust
   definition.
 - Only commands listed in `generate_handler!` in `lib.rs` are callable.
-  `register_commands()` holds that list and is shared by the app and the
-  IPC integration tests, so tests exercise exactly what ships.
-  Current commands: `get_app_info`, `discover_browsers` (async: runs off the
-  main thread because it reads files).
+  `configure()` holds that list (and the managed state) and is shared by
+  the app and the IPC integration tests, so tests exercise exactly what
+  ships. Current commands: `get_app_info`, `discover_browsers`,
+  `get_queue`, `finish_request`, `get_default_browser_status`,
+  `set_as_default_browser`. Commands that read files or wait on macOS are
+  `async`, so they run off the main thread.
+- Events (backend → frontend): only `routing-queue-changed`, carrying a
+  `QueueSnapshot`.
 - Errors: commands return `Result<T, AppError>`. `AppError` serializes as
   `{ code, message }`; messages never include file contents, URLs or other
   sensitive data (README §5.8).
@@ -79,6 +88,47 @@ Details per browser are in `docs/browser-integration.md`.
   name inside Application Support (for example `Google/Chrome`), which is
   defined by the browser itself.
 
+## Receiving links (Phase 4)
+
+- **Registration:** `src-tauri/Info.plist` is merged by Tauri into the
+  bundle and declares `CFBundleURLTypes` for `http` and `https`
+  (role Viewer). It deliberately claims no document types, so HTML files
+  keep opening in the user's browser.
+- **Delivery:** macOS sends links through Launch Services; Tauri delivers
+  them as `RunEvent::Opened` in `lib.rs::run`, both when a link launches
+  the app and while it is running. macOS sends links for an already
+  running app to that instance, so there is never a second instance.
+- **`router::receive_urls`:** validates and queues each link, emits
+  `routing-queue-changed`, and shows and focuses the main window (one
+  window only, so no duplicate selection windows; README §5.7).
+- **Validation** (`router/validation.rs`): `http`/`https` only, a host is
+  required, at most 32 KiB. Rejections carry a code and a message that
+  names only the scheme, never the link.
+- **Queue** (`router/queue.rs`): first in, first out; each link has a
+  unique id; the URL is kept exactly as Tauri parsed it (query and
+  fragment included; README §10). Invalid links are queued as
+  rejections, without their URL, so the user is told. At most 100 waiting
+  links; more are dropped so a misbehaving app can't exhaust memory.
+  `finish(id)` removes any entry and is harmless if repeated.
+- **No lost links at startup:** links that arrive before the window loads
+  stay in the queue. The window subscribes to the event, then calls
+  `get_queue`. Each snapshot has a `revision` that increases on every
+  change, and the window keeps only the highest, so a late reply can never
+  hide a newer link.
+- **Default browser** (`platform/macos.rs`): status compares the handler
+  for `http` and `https` (`URLForApplicationToOpenURL`) with this bundle's
+  identifier. "Make default" calls
+  `setDefaultApplicationAtURL:toOpenURLsWithScheme:completionHandler:` for
+  each scheme not yet ours; macOS shows its own confirmation, and nothing
+  changes unless the user agrees. Outside an app bundle (`tauri dev`, tests)
+  the app reports `canBecomeDefault: false`.
+- **Debug diagnostics:** debug builds print one line per delivery and per
+  queue read, with counts only, never URLs. They are compiled out of
+  release builds (`cfg!(debug_assertions)`).
+- **Deferred to Phase 5 (README §10):** distinguishing OAuth callbacks
+  (for example `http://localhost:…` links opened by CLI tools) from
+  ordinary links. Such links are currently queued like any other web link.
+
 ## Selection interface (Phase 3)
 
 - `RouterPage` shows `RoutingForm` while a link is waiting and discovery has
@@ -94,12 +144,14 @@ Details per browser are in `docs/browser-integration.md`.
 - Keyboard: Open Link has focus on open, so Enter opens; Escape cancels.
   Browsers and profiles are native radio groups, so arrow keys and screen
   readers work without custom code.
-- **What is not wired yet, and how that is shown:** no link can arrive
-  until Phase 4, and nothing can be launched until Phase 5. With no link,
-  the app shows "Browser Pick can't receive links yet". If Open Link is
-  pressed (only reachable in the development preview), the app says the
-  link was not opened. Remember My Choice is collected but not saved
-  (preferences are Phase 5).
+- **What is not wired yet, and how that is shown:** nothing can be
+  launched until Phase 5. Open Link removes the link from the queue and
+  the app says it was not opened. The status screen warns that, while
+  Browser Pick is the default browser, links won't open until launching
+  exists. Remember My Choice is collected but not saved (Phase 5).
+- Rejected links get their own screen ("This link can't be opened", the
+  safe reason, Dismiss / Escape). When more links wait, the header says
+  how many.
 - **Development preview:** `VITE_PREVIEW_URL=<url> pnpm dev` shows the form
   with a sample link and the real discovered browsers, labelled
   "Development preview". The code path is compiled out of production
@@ -136,9 +188,13 @@ Details per browser are in `docs/browser-integration.md`.
   international names), so look-alike domains stand out. Non-http(s) or
   unparsable links show "This link can't be shown" and nothing of their
   content. This is display only; the backend validates links in Phase 4.
+- **Incoming links** (README §11.5, §11.6, §11.12): validated in Rust
+  before anything else sees them; rejected links keep no URL; the queue is
+  bounded; URLs are never logged.
 - **Capabilities** (`capabilities/default.json`): the `main` window gets
-  **no permissions** (`"permissions": []`). The app's own commands, such as
-  `get_app_info`, need no core permission. The template's `core:default` was
+  only `core:event:allow-listen` and `core:event:allow-unlisten`, so it can
+  hear about new links (Phase 4). The app's own commands, such as
+  `get_app_info`, need no core permission. The window cannot emit events. The template's `core:default` was
   removed because it let the webview create and change menus and the tray
   icon, emit events, and load images from file paths (`core:image:allow-from-path`).
   No plugins are installed. Each permission added later must be the narrowest
@@ -168,6 +224,14 @@ Details per browser are in `docs/browser-integration.md`.
 | D17 | Preselect the first browser and its first profile           | One keypress (Enter) opens the link. Remembered choices (Phase 5) will replace this default.                                                                                                   |
 | D18 | Development preview via `VITE_PREVIEW_URL`                  | The only way to see the form before Phase 4 delivers real links. Dev builds only, clearly labelled, compiled out of production.                                                                |
 | D19 | `@testing-library/user-event` added (dev only)              | Realistic click and keyboard tests for the form.                                                                                                                                               |
+| D20 | Receive links via Tauri's `RunEvent::Opened`, no plugin     | Built into Tauri on macOS. `tauri-plugin-deep-link` targets custom schemes and adds nothing for http/https.                                                                                    |
+| D21 | No HTML document types in `Info.plist`                      | Claiming `public.html` would route local HTML files to Browser Pick, which only opens web links.                                                                                               |
+| D22 | Invalid links are queued as rejections                      | README §5.8 asks for clear errors; queuing keeps one-at-a-time handling, and the URL itself is dropped.                                                                                        |
+| D23 | Queue limit of 100 waiting links                            | Bounds memory under a flood of links; far beyond normal use.                                                                                                                                   |
+| D24 | Revisioned queue snapshots                                  | Command replies and events can arrive in either order; the revision lets the window keep the newest state.                                                                                     |
+| D25 | Event permissions: listen and unlisten only                 | The narrowest grant that lets the window hear about new links.                                                                                                                                 |
+| D26 | "Make default" uses the macOS API with its own prompt       | Supported mechanism; the user always confirms (README §16: don't bypass OS restrictions).                                                                                                      |
+| D27 | Debug-only receive/read diagnostics (counts only)           | Lets link delivery be verified from a log without showing windows or logging URLs.                                                                                                             |
 
 ## Module mapping to README §8
 
@@ -176,10 +240,11 @@ The README lists flat files (`browser_discovery.rs`, `profile_manager.rs`,
 Windows later, the backend groups them instead. The responsibilities in
 README §6 are unchanged.
 
-| README file                                         | Implemented as                                       |
-| --------------------------------------------------- | ---------------------------------------------------- |
-| `browser_discovery.rs`                              | `browsers/mod.rs` (`discover`) + `platform/macos.rs` |
-| `profile_manager.rs`                                | `browsers/{chromium,firefox,safari}.rs` adapters     |
-| `browser_launcher.rs`                               | Phase 5, planned on the same adapters                |
-| `url_handler.rs`, `router.rs`, `request_manager.rs` | Phase 4, planned as `router/`                        |
-| `preferences.rs`                                    | Phase 5                                              |
+| README file                       | Implemented as                                       |
+| --------------------------------- | ---------------------------------------------------- |
+| `browser_discovery.rs`            | `browsers/mod.rs` (`discover`) + `platform/macos.rs` |
+| `profile_manager.rs`              | `browsers/{chromium,firefox,safari}.rs` adapters     |
+| `browser_launcher.rs`             | Phase 5, planned on the same adapters                |
+| `url_handler.rs`                  | `lib.rs::run` (`RunEvent::Opened`) + `Info.plist`    |
+| `router.rs`, `request_manager.rs` | `router/{mod,validation,queue}.rs`                   |
+| `preferences.rs`                  | Phase 5                                              |

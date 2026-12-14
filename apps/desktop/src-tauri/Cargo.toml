@@ -19,6 +19,7 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+url = "2"
 
 # macOS system APIs. Versions match those already pulled in by Tauri; only the
 # features this crate uses are enabled.
@@ -27,12 +28,19 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
   "std",
   "NSArray",
   "NSBundle",
+  "NSError",
   "NSFileManager",
   "NSPathUtilities",
   "NSString",
   "NSURL",
 ] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "NSWorkspace",
+] }
+block2 = "0.6"
+objc2 = "0.6"
 
 [dev-dependencies]
 tempfile = "3"

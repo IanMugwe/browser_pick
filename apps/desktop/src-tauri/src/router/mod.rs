@@ -1,0 +1,96 @@
+//! Incoming links (README §5.1, §5.7, §5.8, §10).
+//!
+//! macOS hands links to Browser Pick through Launch Services; Tauri delivers
+//! them as `RunEvent::Opened`, both when a link launches the app and while it
+//! is already running. Each link is validated and added to a
+//! [`RequestQueue`]; the frontend shows the oldest one and removes it with
+//! `finish_request` when the user is done with it.
+//!
+//! URLs are never logged (README §11.4).
+
+mod queue;
+mod validation;
+
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+use url::Url;
+
+pub use queue::{
+    CurrentRequest, MAX_PENDING, PushOutcome, QueueSnapshot, RequestDetails, RequestQueue,
+};
+pub use validation::{MAX_URL_LENGTH, Rejection, validate};
+
+/// Event sent to the frontend whenever the queue changes. Payload: a
+/// [`QueueSnapshot`] (revision and current request).
+pub const QUEUE_CHANGED_EVENT: &str = "routing-queue-changed";
+
+/// The queue, shared between the event loop and IPC commands.
+pub type SharedQueue = Mutex<RequestQueue>;
+
+/// Locks the queue. A panic while holding the lock cannot leave the queue
+/// half-updated (every mutation is a single push or remove), so a poisoned
+/// lock is recovered rather than taking the app down.
+pub fn lock(queue: &SharedQueue) -> std::sync::MutexGuard<'_, RequestQueue> {
+    queue
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Handles links delivered by the operating system: queues them, tells the
+/// frontend, and brings the window forward.
+pub fn receive_urls<R: Runtime>(app: &AppHandle<R>, urls: &[Url]) {
+    if urls.is_empty() {
+        return;
+    }
+    let snapshot = {
+        let state = app.state::<SharedQueue>();
+        let mut queue = lock(&state);
+        let now = now_ms();
+        let outcomes: Vec<PushOutcome> = urls.iter().map(|url| queue.push(url, now)).collect();
+        debug_log_received(&outcomes, queue.len());
+        queue.snapshot()
+    };
+    notify_queue_changed(app, snapshot);
+    show_main_window(app);
+}
+
+/// Sends the queue state to the frontend. A failed emit only means no
+/// window is listening yet; the frontend asks for the queue state when it
+/// starts, so nothing is lost.
+pub fn notify_queue_changed<R: Runtime>(app: &AppHandle<R>, snapshot: QueueSnapshot) {
+    let _ = app.emit(QUEUE_CHANGED_EVENT, snapshot);
+}
+
+/// Debug builds only: prints how many links arrived and what happened to
+/// them, for checking link delivery from macOS. Never prints URLs (README
+/// §11.4). Release builds compile this to nothing.
+fn debug_log_received(outcomes: &[PushOutcome], pending: usize) {
+    if cfg!(debug_assertions) {
+        let count = |f: fn(&PushOutcome) -> bool| outcomes.iter().filter(|o| f(o)).count();
+        eprintln!(
+            "[browser-pick] received {} link(s): {} queued, {} rejected, {} dropped; {} waiting",
+            outcomes.len(),
+            count(|o| matches!(o, PushOutcome::Queued { .. })),
+            count(|o| matches!(o, PushOutcome::Rejected { .. })),
+            count(|o| matches!(o, PushOutcome::Dropped)),
+            pending,
+        );
+    }
+}
+
+fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}

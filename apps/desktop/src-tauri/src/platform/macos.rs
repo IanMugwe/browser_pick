@@ -43,3 +43,108 @@ pub fn application_support_dir() -> Option<PathBuf> {
         .firstObject()?
         .to_file_path()
 }
+
+// ---------------------------------------------------------------------------
+// Default web browser (README §5.1, §12)
+// ---------------------------------------------------------------------------
+
+use std::sync::mpsc;
+use std::time::Duration;
+
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2_foundation::{NSError, NSURL};
+
+/// Whether Browser Pick handles web links, and whether it could.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DefaultBrowserStatus {
+    /// True when macOS sends both http and https links to Browser Pick.
+    pub is_default: bool,
+    /// False when running outside an app bundle (`tauri dev`), where macOS
+    /// cannot register the app as a link handler.
+    pub can_become_default: bool,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum DefaultBrowserError {
+    #[error("not running as an app bundle")]
+    NotBundled,
+    #[error("macOS did not change the default browser")]
+    Declined,
+    #[error("no answer from macOS")]
+    TimedOut,
+}
+
+const WEB_SCHEMES: [&str; 2] = ["http", "https"];
+
+/// How long to wait for the user to answer macOS's confirmation prompt.
+const PROMPT_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// This app's bundle location and identifier, if it is running as a bundle.
+fn this_app() -> Option<(Retained<NSURL>, String)> {
+    let bundle = NSBundle::mainBundle();
+    let url = bundle.bundleURL();
+    let is_app_bundle = url
+        .to_file_path()
+        .is_some_and(|p| p.extension().is_some_and(|e| e == "app"));
+    let id = bundle.bundleIdentifier()?.to_string();
+    is_app_bundle.then_some((url, id))
+}
+
+/// Bundle identifier of the app macOS currently uses for `scheme` links.
+fn handler_for_scheme(scheme: &str) -> Option<String> {
+    let sample = NSURL::URLWithString(&NSString::from_str(&format!("{scheme}://example.com/")))?;
+    let app_url = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&sample)?;
+    Some(
+        NSBundle::bundleWithURL(&app_url)?
+            .bundleIdentifier()?
+            .to_string(),
+    )
+}
+
+pub fn default_browser_status() -> DefaultBrowserStatus {
+    match this_app() {
+        Some((_, id)) => DefaultBrowserStatus {
+            is_default: WEB_SCHEMES
+                .iter()
+                .all(|s| handler_for_scheme(s).as_deref() == Some(id.as_str())),
+            can_become_default: true,
+        },
+        None => DefaultBrowserStatus {
+            is_default: false,
+            can_become_default: false,
+        },
+    }
+}
+
+/// Asks macOS to make Browser Pick the default web browser. macOS shows its
+/// own confirmation prompt; nothing changes unless the user agrees. Blocks
+/// until the user answers, so call it off the main thread.
+pub fn set_as_default_browser() -> Result<(), DefaultBrowserError> {
+    let (app_url, id) = this_app().ok_or(DefaultBrowserError::NotBundled)?;
+    for scheme in WEB_SCHEMES {
+        if handler_for_scheme(scheme).as_deref() != Some(id.as_str()) {
+            set_default_for_scheme(&app_url, scheme)?;
+        }
+    }
+    Ok(())
+}
+
+fn set_default_for_scheme(app_url: &NSURL, scheme: &str) -> Result<(), DefaultBrowserError> {
+    let (tx, rx) = mpsc::sync_channel::<bool>(1);
+    let completion = RcBlock::new(move |error: *mut NSError| {
+        let _ = tx.try_send(error.is_null());
+    });
+    NSWorkspace::sharedWorkspace()
+        .setDefaultApplicationAtURL_toOpenURLsWithScheme_completionHandler(
+            app_url,
+            &NSString::from_str(scheme),
+            Some(&completion),
+        );
+    match rx.recv_timeout(PROMPT_TIMEOUT) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(DefaultBrowserError::Declined),
+        Err(_) => Err(DefaultBrowserError::TimedOut),
+    }
+}

@@ -1,56 +1,64 @@
 import { useEffect, useState } from "react";
-import { useBrowsers } from "../../hooks/useBrowsers";
+import { useBrowsers, type BrowsersState } from "../../hooks/useBrowsers";
+import { useDefaultBrowser } from "../../hooks/useDefaultBrowser";
 import { usePendingRequest } from "../../hooks/usePendingRequest";
 import { getAppInfo } from "../../services/tauri";
 import type { AppInfo } from "../../types/app";
+import RejectedLink from "./RejectedLink";
 import RoutingForm from "./RoutingForm";
 import styles from "./RouterPage.module.css";
 
 /**
- * The main window. Shows the selection form while a link is waiting, and a
- * status screen otherwise.
+ * The main window: the selection form while a link is waiting, otherwise a
+ * status screen.
  */
 export default function RouterPage() {
-  const { request, clear } = usePendingRequest();
+  const { request, preview, finish } = usePendingRequest();
   const browsers = useBrowsers();
   const [notice, setNotice] = useState<string | null>(null);
 
-  if (request && browsers.status === "ready") {
+  if (request?.kind === "rejected") {
+    return <RejectedLink request={request} onDismiss={() => finish(request.id)} />;
+  }
+
+  if (request?.kind === "link" && browsers.status === "ready") {
     return (
       <>
-        {request.preview && (
+        {preview && (
           <p className={styles.previewBanner} role="note">
             Development preview with a sample link
           </p>
         )}
         <RoutingForm
+          key={request.id}
           url={request.url}
+          pending={request.pending}
           browsers={browsers.browsers}
           onOpen={() => {
             // Launching browsers arrives in Phase 5 (README §14).
-            setNotice("Opening links isn't available yet, so this link was not opened.");
-            clear();
+            setNotice("Opening links isn't available yet, so the last link was not opened.");
+            finish(request.id);
           }}
           onCancel={() => {
             setNotice(null);
-            clear();
+            finish(request.id);
           }}
         />
       </>
     );
   }
 
-  return <StatusScreen notice={notice} browsers={browsers} hasRequest={request !== null} />;
+  return <StatusScreen notice={notice} browsers={browsers} waiting={request !== null} />;
 }
 
 function StatusScreen({
   notice,
   browsers,
-  hasRequest,
+  waiting,
 }: {
   notice: string | null;
-  browsers: ReturnType<typeof useBrowsers>;
-  hasRequest: boolean;
+  browsers: BrowsersState;
+  waiting: boolean;
 }) {
   const info = useAppInfo();
 
@@ -70,8 +78,7 @@ function StatusScreen({
           {notice}
         </p>
       )}
-
-      {hasRequest && browsers.status === "loading" && (
+      {waiting && browsers.status === "loading" && (
         <p className={styles.notice} role="status">
           Looking for browsers…
         </p>
@@ -82,13 +89,65 @@ function StatusScreen({
         </p>
       )}
 
-      <section className={styles.notice} aria-label="Development status">
-        <p>
-          Browser Pick can't receive links yet. Receiving links from other apps and opening them in
-          the browser you choose will be added in upcoming development phases.
-        </p>
-      </section>
+      <DefaultBrowserPanel />
     </main>
+  );
+}
+
+function DefaultBrowserPanel() {
+  const { state, makeDefault } = useDefaultBrowser();
+
+  if (state.status === "loading") {
+    return (
+      <section className={styles.notice} aria-label="Default browser">
+        <p>Checking the default browser…</p>
+      </section>
+    );
+  }
+
+  const { value, busy, error } = state;
+  return (
+    <section className={styles.notice} aria-label="Default browser">
+      {value.isDefault ? (
+        <>
+          <p className={styles.strong}>Browser Pick is your default browser.</p>
+          <p>
+            Links from other apps come here. Opening them in the browser you choose isn't available
+            yet, so those links won't open until it is.
+          </p>
+          <p>
+            To switch back, choose another browser in System Settings › Desktop &amp; Dock › Default
+            web browser.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className={styles.strong}>Browser Pick isn't your default browser.</p>
+          <p>Links from other apps open in your current default browser.</p>
+          {value.canBecomeDefault ? (
+            <>
+              <p>
+                Opening links in the browser you choose isn't available yet. If you make Browser
+                Pick the default now, links from other apps won't open until it is.
+              </p>
+              <button type="button" className={styles.button} onClick={makeDefault} disabled={busy}>
+                {busy ? "Waiting for macOS…" : "Make Browser Pick the Default Browser"}
+              </button>
+            </>
+          ) : (
+            <p>
+              Browser Pick can become the default browser only when it runs as an installed app, not
+              in development mode.
+            </p>
+          )}
+        </>
+      )}
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

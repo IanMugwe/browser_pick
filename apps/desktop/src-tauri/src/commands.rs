@@ -5,9 +5,12 @@
 
 use serde::Serialize;
 
+use tauri::{AppHandle, Runtime, State};
+
 use crate::browsers::{self, Browser, DiscoveryContext};
 use crate::error::AppError;
-use crate::platform;
+use crate::platform::{self, DefaultBrowserStatus};
+use crate::router::{self, QueueSnapshot, SharedQueue};
 
 /// Basic application metadata shown in the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -46,6 +49,56 @@ pub fn discover_browsers() -> Result<Vec<Browser>, AppError> {
         &platform::SystemAppLocator,
         &ctx,
     ))
+}
+
+/// The queue state: the link the user should be asked about now, if any
+/// (README §5.7). The frontend calls this on startup, so links that arrived
+/// before the window loaded are not lost.
+#[tauri::command]
+pub fn get_queue(queue: State<'_, SharedQueue>) -> QueueSnapshot {
+    let queue = router::lock(&queue);
+    if cfg!(debug_assertions) {
+        // Debug builds only: confirms the window read the queue. Counts only.
+        eprintln!(
+            "[browser-pick] window read the queue: revision {}, {} waiting",
+            queue.snapshot().revision,
+            queue.len()
+        );
+    }
+    queue.snapshot()
+}
+
+/// Removes a request once the user has dealt with it (opened, cancelled or
+/// dismissed), and announces the next one. Returns false if it was already
+/// gone.
+#[tauri::command]
+pub fn finish_request<R: Runtime>(
+    app: AppHandle<R>,
+    queue: State<'_, SharedQueue>,
+    id: u64,
+) -> bool {
+    let (removed, snapshot) = {
+        let mut queue = router::lock(&queue);
+        (queue.finish(id), queue.snapshot())
+    };
+    if removed {
+        router::notify_queue_changed(&app, snapshot);
+    }
+    removed
+}
+
+/// Whether Browser Pick is the default web browser.
+#[tauri::command(async)]
+pub fn get_default_browser_status() -> DefaultBrowserStatus {
+    platform::default_browser_status()
+}
+
+/// Asks macOS to make Browser Pick the default web browser. macOS shows a
+/// confirmation prompt; this returns once the user has answered.
+#[tauri::command(async)]
+pub fn set_as_default_browser() -> Result<DefaultBrowserStatus, AppError> {
+    platform::set_as_default_browser()?;
+    Ok(platform::default_browser_status())
 }
 
 #[cfg(test)]

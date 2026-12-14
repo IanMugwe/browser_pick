@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
 import { discoverBrowsers } from "../services/tauri";
 import type { Browser } from "../types/browser";
-import type { AppError } from "../types/error";
+import { isAppError } from "../types/error";
 
 export type BrowsersState =
   | { status: "loading" }
   | { status: "ready"; browsers: Browser[] }
   | { status: "error"; message: string };
-
-function isAppError(value: unknown): value is AppError {
-  return typeof value === "object" && value !== null && "code" in value && "message" in value;
-}
 
 /** Discovers browsers once when the component mounts. */
 export function useBrowsers(): BrowsersState {

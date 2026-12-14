@@ -5,4 +5,7 @@
 mod macos;
 
 #[cfg(target_os = "macos")]
-pub use macos::{MacAppLocator as SystemAppLocator, application_support_dir};
+pub use macos::{
+    DefaultBrowserError, DefaultBrowserStatus, MacAppLocator as SystemAppLocator,
+    application_support_dir, default_browser_status, set_as_default_browser,
+};

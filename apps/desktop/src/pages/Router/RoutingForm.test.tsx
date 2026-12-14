@@ -10,11 +10,20 @@ const URL_WITH_SECRET = "https://github.com/login/oauth/authorize?code=SECRET123
 function setup(
   browsers: Browser[] = [chrome(), brave(), firefox(), safari()],
   url = URL_WITH_SECRET,
+  pending = 1,
 ) {
   const onOpen = vi.fn();
   const onCancel = vi.fn();
   const user = userEvent.setup();
-  render(<RoutingForm url={url} browsers={browsers} onOpen={onOpen} onCancel={onCancel} />);
+  render(
+    <RoutingForm
+      url={url}
+      pending={pending}
+      browsers={browsers}
+      onOpen={onOpen}
+      onCancel={onCancel}
+    />,
+  );
   return { onOpen, onCancel, user };
 }
 
@@ -138,6 +147,21 @@ describe("RoutingForm", () => {
     await user.keyboard("{Escape}");
     expect(onCancel).toHaveBeenCalledTimes(2);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("says how many more links are waiting", () => {
+    setup(undefined, undefined, 3);
+    expect(screen.getByText("2 more links waiting")).toBeInTheDocument();
+  });
+
+  it("uses the singular for one more link", () => {
+    setup(undefined, undefined, 2);
+    expect(screen.getByText("1 more link waiting")).toBeInTheDocument();
+  });
+
+  it("says nothing about waiting links when this is the only one", () => {
+    setup();
+    expect(screen.queryByText(/more link/)).not.toBeInTheDocument();
   });
 
   it("shows a safe message for a link that can't be displayed", () => {

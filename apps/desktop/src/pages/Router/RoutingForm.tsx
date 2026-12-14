@@ -14,6 +14,8 @@ import styles from "./RoutingForm.module.css";
 
 interface Props {
   url: string;
+  /** Links waiting, including this one. */
+  pending: number;
   browsers: Browser[];
   onOpen: (selection: Selection) => void;
   onCancel: () => void;
@@ -24,7 +26,7 @@ interface Props {
  * which browser and profile to use, Remember My Choice, Open Link, Cancel.
  * Enter opens the link; Escape cancels.
  */
-export default function RoutingForm({ url, browsers, onOpen, onCancel }: Props) {
+export default function RoutingForm({ url, pending, browsers, onOpen, onCancel }: Props) {
   const choices = selectableBrowsers(browsers);
   const [selection, setSelection] = useState<Selection | null>(() => initialSelection(browsers));
   const selectedBrowser = choices.find((b) => b.id === selection?.browserId);
@@ -56,6 +58,11 @@ export default function RoutingForm({ url, browsers, onOpen, onCancel }: Props) 
     <form className={styles.form} onSubmit={handleSubmit}>
       <header className={styles.header}>
         <RequestPreview url={url} />
+        {pending > 1 && (
+          <p className={styles.pending}>
+            {pending - 1} more {pending === 2 ? "link" : "links"} waiting
+          </p>
+        )}
       </header>
 
       <div className={styles.body}>

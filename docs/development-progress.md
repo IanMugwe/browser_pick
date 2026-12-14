@@ -10,7 +10,7 @@ its verification evidence.
 | 1     | Project Foundation         | ✅ Complete (2026-12-13) |
 | 2     | Browser Discovery          | ✅ Complete (2026-12-14) |
 | 3     | Browser Selection UI       | ✅ Complete (2026-12-14) |
-| 4     | URL Interception           | ⏳ Pending               |
+| 4     | URL Interception           | ✅ Complete (2026-12-14) |
 | 5     | Browser Routing            | ⏳ Pending               |
 | 6     | Menu-bar Integration       | ⏳ Pending               |
 | 7     | Developer Workflow Testing | ⏳ Pending               |
@@ -18,7 +18,7 @@ its verification evidence.
 
 ## Currently in progress
 
-Nothing. Phase 4 (URL Interception) is next, pending approval.
+Nothing. Phase 5 (Browser Routing) is next, pending approval.
 
 ## Phase 1 — Project Foundation
 
@@ -164,6 +164,49 @@ Real discovery result on the development Mac (profile names omitted here on purp
   the tooling accessibility access, so clicks and keys were verified by the
   component tests (`user-event`) rather than in the window.
 
+## Phase 4 — URL Interception
+
+### Completed
+
+- `Info.plist` declares `http`/`https` URL types (no document types).
+- `RunEvent::Opened` handled in `lib.rs::run`; `router::receive_urls`
+  validates, queues, notifies the window and brings it forward.
+- `router/validation.rs` and `router/queue.rs`: http/https only, host
+  required, 32 KiB cap, FIFO queue with unique ids, rejections without
+  URLs, 100-link limit, revisioned snapshots.
+- Commands: `get_queue`, `finish_request`, `get_default_browser_status`,
+  `set_as_default_browser`; event `routing-queue-changed`.
+- Capability: `core:event:allow-listen`, `core:event:allow-unlisten`.
+- Frontend: live queue (`usePendingRequest`), rejected-link screen, "N more
+  links waiting", default-browser panel with honest warnings, fresh
+  selection per link.
+- Debug-only delivery diagnostics (counts only).
+
+### Verification evidence (2026-12-14)
+
+| Check                                                                          | Result                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                                   | Pass: format, typecheck, ESLint, clippy `-D warnings`                                                                                                                                                |
+| Rust unit tests                                                                | 49/49 passed (incl. 5 validation, 13 queue)                                                                                                                                                          |
+| Rust IPC integration tests                                                     | 8/8 passed: queue order and finishing through real IPC, query and fragment preserved, rejected links without URL, queue event payloads, argument validation, default-browser status outside a bundle |
+| Frontend tests                                                                 | 65/65 passed (incl. links before and after window load, out-of-order snapshots, live updates unavailable, rejected links, Dismiss/Escape, default-browser flow)                                      |
+| Bundle `Info.plist`                                                            | `CFBundleURLTypes` = http, https; identifier `dev.browserpick.desktop`                                                                                                                               |
+| Cold start through Launch Services (`open -a "Browser Pick.app" <OAuth link>`) | Link queued, then the window read the queue at revision 1 with 1 link waiting                                                                                                                        |
+| Already running: an `ftp:` link and a web link                                 | Rejected and queued respectively; 3 waiting; still one instance                                                                                                                                      |
+| Burst of 5 links                                                               | All 5 queued (8 waiting); still one instance                                                                                                                                                         |
+| URL secrets in diagnostics                                                     | None of the test secrets appeared in the output                                                                                                                                                      |
+| System default browser after testing                                           | Unchanged (`com.google.chrome` for http and https)                                                                                                                                                   |
+
+### Not verified by hand
+
+- **Seeing the window come forward with the link.** The screen was showing
+  other content during testing, so no screenshot was taken; delivery and
+  the window's queue read were confirmed from the debug log instead.
+- **"Make Browser Pick the Default Browser".** macOS's confirmation needs
+  a person to click it. Tested with mocks (frontend) and outside a bundle
+  (IPC `notRunningAsApp`) only.
+- Real links from VS Code, Claude Code and other apps: Phase 7.
+
 ## Known issues
 
 - The app icons are still the Tauri template defaults.
@@ -172,9 +215,14 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 ## Outstanding limitations (by design, at this phase)
 
-- No URL handling, launching, saved preferences or menu-bar integration.
-  These belong to Phases 4–6. The selection form is complete but only
-  reachable in the development preview until Phase 4.
+- No launching, saved preferences or menu-bar integration (Phases 5–6).
+  **While Browser Pick is the default browser, links are received but not
+  opened**; the app says so.
+- OAuth callback links (for example `http://localhost:…` opened by CLI
+  tools) are not yet treated differently from other links (README §10;
+  Phase 5).
+- Closing the window quits the app; the next link relaunches it (menu-bar
+  behaviour is Phase 6).
 - Remember My Choice is collected but not saved yet (Phase 5).
 - Safari profiles cannot be targeted (no supported mechanism).
 - Firefox profiles that exist only in Firefox's newer profile manager (not
@@ -189,7 +237,10 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 - Firefox launching cannot be tested on this machine until Firefox is
   installed.
-- The current system default http/https handler is `com.google.chrome`.
-  Restore it after Phase 4 testing.
+- The system default http/https handler is `com.google.chrome`. If Browser
+  Pick is made the default for testing, switch back in System Settings ›
+  Desktop & Dock › Default web browser.
+- When the default-browser prompt is first tried for real, check whether
+  macOS asks once (http) or twice (http, then https).
 - URL-handler behaviour can only be tested from a bundled `.app`, not from
   `tauri dev`.

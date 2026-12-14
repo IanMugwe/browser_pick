@@ -1,15 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { discoverBrowsers, getAppInfo } from "./tauri";
-import type { Browser } from "../types/browser";
+import {
+  QUEUE_CHANGED_EVENT,
+  discoverBrowsers,
+  finishRequest,
+  getAppInfo,
+  getDefaultBrowserStatus,
+  getQueue,
+  onQueueChanged,
+  setAsDefaultBrowser,
+} from "./tauri";
+import { safari } from "../test/fixtures";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 const mockedInvoke = vi.mocked(invoke);
+const mockedListen = vi.mocked(listen);
 
 describe("tauri service", () => {
   beforeEach(() => {
     mockedInvoke.mockReset();
+    mockedListen.mockReset();
   });
 
   it("getAppInfo calls the get_app_info command", async () => {
@@ -19,22 +32,8 @@ describe("tauri service", () => {
   });
 
   it("discoverBrowsers calls the discover_browsers command and returns its result", async () => {
-    const browsers: Browser[] = [
-      {
-        id: "safari",
-        name: "Safari",
-        engine: "safari",
-        bundleId: "com.apple.Safari",
-        installed: true,
-        appPath: "/Applications/Safari.app",
-        executablePath: "/Applications/Safari.app/Contents/MacOS/Safari",
-        profileSupport: "unsupported",
-        profiles: [],
-        profileError: null,
-      },
-    ];
-    mockedInvoke.mockResolvedValue(browsers);
-    await expect(discoverBrowsers()).resolves.toEqual(browsers);
+    mockedInvoke.mockResolvedValue([safari()]);
+    await expect(discoverBrowsers()).resolves.toEqual([safari()]);
     expect(mockedInvoke).toHaveBeenCalledWith("discover_browsers");
   });
 
@@ -42,5 +41,39 @@ describe("tauri service", () => {
     const error = { code: "appSupportDirUnavailable", message: "not found" };
     mockedInvoke.mockRejectedValue(error);
     await expect(discoverBrowsers()).rejects.toEqual(error);
+  });
+
+  it("getQueue and finishRequest call their commands", async () => {
+    mockedInvoke.mockResolvedValueOnce({ revision: 0, current: null });
+    await expect(getQueue()).resolves.toEqual({ revision: 0, current: null });
+    expect(mockedInvoke).toHaveBeenLastCalledWith("get_queue");
+
+    mockedInvoke.mockResolvedValueOnce(true);
+    await expect(finishRequest(7)).resolves.toBe(true);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("finish_request", { id: 7 });
+  });
+
+  it("onQueueChanged listens to the queue event and passes its payload on", async () => {
+    const unlisten = vi.fn();
+    mockedListen.mockResolvedValue(unlisten);
+    const handler = vi.fn();
+
+    await expect(onQueueChanged(handler)).resolves.toBe(unlisten);
+    expect(mockedListen).toHaveBeenCalledWith("routing-queue-changed", expect.any(Function));
+    expect(QUEUE_CHANGED_EVENT).toBe("routing-queue-changed");
+
+    const callback = mockedListen.mock.calls[0]![1];
+    const payload = { revision: 3, current: null };
+    callback({ event: QUEUE_CHANGED_EVENT, id: 1, payload });
+    expect(handler).toHaveBeenCalledWith(payload);
+  });
+
+  it("default browser commands", async () => {
+    const status = { isDefault: false, canBecomeDefault: true };
+    mockedInvoke.mockResolvedValue(status);
+    await expect(getDefaultBrowserStatus()).resolves.toEqual(status);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("get_default_browser_status");
+    await expect(setAsDefaultBrowser()).resolves.toEqual(status);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("set_as_default_browser");
   });
 });
