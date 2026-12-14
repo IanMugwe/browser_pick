@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { brave, chrome, firefox, safari } from "../../test/fixtures";
+import { brave, chrome, firefox, profile, safari } from "../../test/fixtures";
 import type { Browser } from "../../types/browser";
 import RoutingForm from "./RoutingForm";
 
@@ -28,7 +28,7 @@ function setup(
 }
 
 const browserGroup = () => screen.getByRole("group", { name: "Browser" });
-const profileGroup = () => screen.getByRole("group", { name: "Profile" });
+const profileGroup = () => screen.getByRole("group", { name: /^Profile/ });
 
 describe("RoutingForm", () => {
   it("shows the destination without the query string", () => {
@@ -168,5 +168,55 @@ describe("RoutingForm", () => {
     setup(undefined, "javascript:alert(1)");
     expect(screen.getByText("This link can't be shown")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("alert(1)");
+  });
+
+  describe("with many profiles", () => {
+    const names = ["Personal", "Work", "Client A", "Client B", "Testing", "Side project", "Work 2"];
+    const many = () =>
+      chrome({ profiles: names.map((n, i) => profile("chrome", `Profile ${i}`, n)) });
+
+    it("shows how many profiles there are and offers a search box", () => {
+      setup([many()]);
+      expect(screen.getByRole("group", { name: "Profile · 7" })).toBeInTheDocument();
+      expect(screen.getByRole("searchbox", { name: "Find a profile" })).toBeInTheDocument();
+      expect(screen.getAllByRole("radio", { name: /./ }).length).toBe(1 + names.length);
+    });
+
+    it("typing narrows the list and selects the first match; Enter opens it", async () => {
+      const { user, onOpen } = setup([many()]);
+      await user.type(screen.getByRole("searchbox", { name: "Find a profile" }), "work{Enter}");
+      const group = screen.getByRole("group", { name: "Profile · 7" });
+      expect(
+        within(group)
+          .getAllByRole("radio")
+          .map((r) => r.getAttribute("value")),
+      ).toEqual(["chrome:Profile 1", "chrome:Profile 6"]);
+      expect(onOpen).toHaveBeenCalledWith({
+        browserId: "chrome",
+        profileId: "chrome:Profile 1",
+        remember: false,
+      });
+    });
+
+    it("keeps the chosen profile while it still matches", async () => {
+      const { user, onOpen } = setup([many()]);
+      await user.click(screen.getByRole("radio", { name: "Work 2" }));
+      await user.type(screen.getByRole("searchbox", { name: "Find a profile" }), "wor");
+      await user.click(screen.getByRole("button", { name: "Open Link" }));
+      expect(onOpen).toHaveBeenCalledWith(
+        expect.objectContaining({ profileId: "chrome:Profile 6" }),
+      );
+    });
+
+    it("says when nothing matches", async () => {
+      const { user } = setup([many()]);
+      await user.type(screen.getByRole("searchbox", { name: "Find a profile" }), "zzz");
+      expect(screen.getByText("No Google Chrome profile matches “zzz”.")).toBeInTheDocument();
+    });
+  });
+
+  it("has no search box with few profiles", () => {
+    setup([chrome()]);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });

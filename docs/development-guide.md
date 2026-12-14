@@ -182,8 +182,8 @@ Requirements:
 - Rust stable (`https://rustup.rs`)
 
 ```sh
-git clone <repository-url> browser-pick
-cd browser-pick
+git clone https://github.com/IanMugwe/browser_pick.git
+cd browser_pick
 pnpm install
 ```
 

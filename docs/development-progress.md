@@ -263,6 +263,31 @@ Real discovery result on the development Mac (profile names omitted here on purp
 - Seeing the form's busy state, errors and the routing panel on screen.
 - Firefox launching: Firefox is not installed on this Mac.
 
+## After Phase 5: fixes from real use
+
+### Long profile lists looked cut off (reported 2026-12-14)
+
+With 10 Chrome profiles, the picker showed about six. Discovery returned
+all 10 (`cargo run --example discover`: 10 profiles, 10 profile folders).
+The middle of the window did scroll, but macOS hides overlay scrollbars
+until you scroll, so the list looked complete.
+
+Fix:
+
+- Scrollbars are always visible (custom WebKit scrollbars,
+  `styles/global.css`).
+- The profile heading shows the count ("Profile · 10").
+- With more than 6 profiles, a **Find a profile** box filters by name and
+  selects the first match, so typing part of a name and pressing Enter
+  opens the link in that profile.
+- The window is 640 px tall instead of 560.
+
+Evidence: the real form was rendered with 10 profiles in headless Chrome
+(throwaway data folder). Before the fix, 6 rows showed with no sign of more.
+After it, the count, the search box, a visible scrollbar and a partly
+visible eighth row showed. 5 new frontend tests (88 in total), and
+`pnpm check` passes.
+
 ## Known issues
 
 - The app icons are still the Tauri template defaults.

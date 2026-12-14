@@ -48,3 +48,23 @@ body {
   user-select: none;
   cursor: default;
 }
+
+/*
+ * Always-visible scrollbars. macOS hides overlay scrollbars until you
+ * scroll, which made long profile lists look complete when they weren't.
+ * Custom WebKit scrollbars are always shown.
+ */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+  background-color: rgb(128 128 128 / 0.55);
+}

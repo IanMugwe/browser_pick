@@ -2,7 +2,9 @@
 name = "browser-pick"
 version = "0.1.0"
 description = "System-wide browser and profile routing utility"
-authors = []
+authors = ["Ian Mugwe"]
+license = "MIT"
+repository = "https://github.com/IanMugwe/browser_pick"
 edition = "2024"
 publish = false
 

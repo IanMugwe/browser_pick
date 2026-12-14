@@ -28,8 +28,8 @@ Requirements: macOS, Xcode Command Line Tools, Node.js 22.12+, pnpm 11 and
 Rust.
 
 ```sh
-git clone <repository-url> browser-pick
-cd browser-pick
+git clone https://github.com/IanMugwe/browser_pick.git
+cd browser_pick
 ./scripts/install.sh
 ```
 
@@ -50,6 +50,7 @@ Details, options and uninstalling: [docs/installation.md](docs/installation.md).
 | [Browser integration](docs/browser-integration.md)   | How each browser's profiles are found and opened |
 | [Specification](docs/specification.md)               | The original product specification and roadmap   |
 | [Development progress](docs/development-progress.md) | What is done and how it was verified             |
+| [Marketing](docs/marketing/)                         | Icon brief and launch video script               |
 
 ## Development
 
@@ -63,4 +64,4 @@ See the [development guide](docs/development-guide.md) for more.
 
 ## License
 
-No license has been chosen yet.
+[MIT](LICENSE)

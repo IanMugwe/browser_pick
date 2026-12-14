@@ -1,6 +1,8 @@
 {
   "name": "browser-pick",
   "private": true,
+  "license": "MIT",
+  "repository": "github:IanMugwe/browser_pick",
   "version": "0.1.0",
   "description": "System-wide browser and profile routing utility for macOS",
   "type": "module",
