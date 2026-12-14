@@ -1,0 +1,8 @@
+//! Operating-system integration. Only macOS is implemented (README §12);
+//! a Windows module will sit alongside it in a later phase.
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+#[cfg(target_os = "macos")]
+pub use macos::{MacAppLocator as SystemAppLocator, application_support_dir};

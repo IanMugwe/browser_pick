@@ -18,6 +18,26 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+thiserror = "2"
+
+# macOS system APIs. Versions match those already pulled in by Tauri; only the
+# features this crate uses are enabled.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSBundle",
+  "NSFileManager",
+  "NSPathUtilities",
+  "NSString",
+  "NSURL",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+
+[dev-dependencies]
+tempfile = "3"
+# Enables tauri::test (mock runtime) for IPC integration tests only.
+tauri = { version = "2", features = ["test"] }
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

@@ -8,7 +8,7 @@ its verification evidence.
 | Phase | Name                       | Status                   |
 | ----- | -------------------------- | ------------------------ |
 | 1     | Project Foundation         | ✅ Complete (2026-12-13) |
-| 2     | Browser Discovery          | ⏳ Pending               |
+| 2     | Browser Discovery          | ✅ Complete (2026-12-14) |
 | 3     | Browser Selection UI       | ⏳ Pending               |
 | 4     | URL Interception           | ⏳ Pending               |
 | 5     | Browser Routing            | ⏳ Pending               |
@@ -18,7 +18,7 @@ its verification evidence.
 
 ## Currently in progress
 
-Nothing. Phase 2 is next, pending approval.
+Nothing. Phase 3 (Browser Selection UI) is next, pending approval.
 
 ## Phase 1 — Project Foundation
 
@@ -85,6 +85,49 @@ Nothing. Phase 2 is next, pending approval.
 | Visual check, bundled `.app` (2026-12-14) | Pass. Title "Browser Pick", "Version 0.1.0" received over IPC with an empty capability set, styled notice box rendered under the production CSP (no `'unsafe-inline'`) |
 | Visual check, `pnpm dev` (2026-12-14)     | Pass. Same result under `devCsp`                                                                                                                                       |
 
+## Phase 2 — Browser Discovery
+
+### Completed
+
+- `browsers/` module: `Browser` and `BrowserProfile` models (README §9),
+  `BrowserAdapter` and `AppLocator` traits, and `discover()`.
+- Adapters: Chromium (Chrome, Brave, reading `Local State`), Firefox
+  (`profiles.ini`) and Safari (profiles unsupported). Details in
+  `docs/browser-integration.md`.
+- `platform/macos.rs`: finds apps through Launch Services by bundle
+  identifier and resolves executables from each bundle's Info.plist. Nothing
+  is hard-coded.
+- `discover_browsers` IPC command (async), plus `AppError` (`error.rs`).
+- Frontend contract: `types/browser.ts`, `types/error.ts` and
+  `discoverBrowsers()` in `services/tauri.ts`. There is no UI yet; the
+  selection interface is Phase 3.
+- `examples/discover.rs` for manual checks on a real Mac.
+- Errors handled: missing browser, app without executable, browser never run
+  (no profile list), unreadable or malformed profile list (reported on that
+  browser only), listed profile with a missing directory, malicious or odd
+  profile identifiers.
+
+### Verification evidence (2026-12-14)
+
+| Check                                                                  | Result                                                                                                                     |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                           | Pass: format, typecheck, ESLint, clippy `-D warnings`                                                                      |
+| Rust unit tests                                                        | 30/30 passed (discovery orchestration, Chromium, Firefox, path-safety helpers, serialization, `AppError`)                  |
+| Rust IPC integration tests                                             | 3/3 passed (`tests/ipc.rs`: `get_app_info`, `discover_browsers` through Tauri's invoke pipeline, unknown command rejected) |
+| Frontend tests                                                         | 7/7 passed (`RouterPage` 4, `services/tauri` 3)                                                                            |
+| `pnpm build:debug`                                                     | Produced `Browser Pick.app` (27.4 MiB)                                                                                     |
+| Tauri `test` feature in app build                                      | Absent from the normal dependency graph (`cargo tree -e normal,features`)                                                  |
+| Real discovery on the development Mac (`cargo run --example discover`) | See below                                                                                                                  |
+
+Real discovery result on the development Mac (profile names omitted here on purpose):
+
+| Browser       | Installed | Found at                                                                                                 | Profiles                       | Cross-check                                     |
+| ------------- | --------- | -------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------- |
+| Google Chrome | Yes       | `/Applications/Google Chrome.app`                                                                        | 10, all available, names shown | Matches the 10 profile folders on disk          |
+| Brave         | Yes       | `/Applications/Brave Browser.app`                                                                        | 1 (`Default`), available       | Matches the 1 profile folder on disk            |
+| Firefox       | No        | n/a                                                                                                      | 0                              | Leftover `profiles.ini` correctly ignored (D14) |
+| Safari        | Yes       | `/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app` (Launch Services' preferred copy) | Unsupported                    | As designed (D12)                               |
+
 ## Known issues
 
 - The app icons are still the Tauri template defaults.
@@ -93,17 +136,21 @@ Nothing. Phase 2 is next, pending approval.
 
 ## Outstanding limitations (by design, at this phase)
 
-- No browser discovery, profile discovery, URL handling, routing,
-  preferences or menu-bar integration. These belong to Phases 2–6.
+- No selection UI, URL handling, launching, preferences or menu-bar
+  integration. These belong to Phases 3–6.
+- Safari profiles cannot be targeted (no supported mechanism).
+- Firefox profiles that exist only in Firefox's newer profile manager (not
+  in `profiles.ini`) are not discovered.
+- Browser support is limited to the README §5.2 list: Chrome, Brave,
+  Firefox, Safari. Others (Edge, Arc, …) can be added as new adapters.
+- Discovery is macOS-only; `platform/` has no Windows implementation yet.
 - The application currently runs as a normal windowed app, not a menu-bar
   utility.
 
 ## Notes for upcoming phases
 
-- Detected on this machine: Chrome 158 and Brave 148 (both with a `Local State`
-  file), and Safari 27.2. **Firefox is not installed, but
-  `~/Library/Application Support/Firefox/profiles.ini` exists.** That is a
-  useful real-world test of "profile data without a browser".
+- Firefox launching cannot be tested on this machine until Firefox is
+  installed.
 - The current system default http/https handler is `com.google.chrome`.
   Restore it after Phase 4 testing.
 - URL-handler behaviour can only be tested from a bundled `.app`, not from

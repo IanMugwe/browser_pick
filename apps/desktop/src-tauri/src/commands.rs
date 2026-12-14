@@ -5,6 +5,10 @@
 
 use serde::Serialize;
 
+use crate::browsers::{self, Browser, DiscoveryContext};
+use crate::error::AppError;
+use crate::platform;
+
 /// Basic application metadata shown in the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,8 +28,24 @@ impl AppInfo {
 
 /// Returns the application name and version from `tauri.conf.json`.
 #[tauri::command]
-pub fn get_app_info(app: tauri::AppHandle) -> AppInfo {
+pub fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
     AppInfo::from_package_info(app.package_info())
+}
+
+/// Discovers supported browsers and their profiles (README §5.2, §5.3).
+///
+/// Runs off the main thread (`async`) because it reads files from disk.
+#[tauri::command(async)]
+pub fn discover_browsers() -> Result<Vec<Browser>, AppError> {
+    let ctx = DiscoveryContext {
+        app_support_dir: platform::application_support_dir()
+            .ok_or(AppError::AppSupportDirUnavailable)?,
+    };
+    Ok(browsers::discover(
+        &browsers::supported_adapters(),
+        &platform::SystemAppLocator,
+        &ctx,
+    ))
 }
 
 #[cfg(test)]
