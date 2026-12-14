@@ -20,11 +20,11 @@ names there.
 
 | Scene (Launch)       | Frames at 30 fps | Built from                                  |
 | -------------------- | ---------------- | ------------------------------------------- |
-| 1 Problem            | 0–300            | Screen recording `problem`                  |
-| 2 Workaround         | 300–540          | Screen recording `workaround`               |
+| 1 Problem            | 0–300            | Animated terminal and browser window        |
+| 2 Workaround         | 300–540          | Animated copy, switch, paste, sign in again |
 | 3 Title              | 540–720          | Animated logo and name                      |
 | 4 Picker demo        | 720–1260         | Real components: type "work", Enter, opened |
-| 5 CLI sign-in        | 1260–1560        | Screen recording `cliLogin`                 |
+| 5 CLI sign-in        | 1260–1560        | Animated terminal plus the real picker      |
 | 6 Remember my choice | 1560–1800        | Real components, then the status panel      |
 | 7 Private by design  | 1800–2040        | Animated list                               |
 | 8 Install and GitHub | 2040–2250        | Typed install command, repository address   |
@@ -43,24 +43,32 @@ GitHub release, YouTube or social sites; don't commit them. The first
 render downloads Remotion's headless browser. A full `Launch` render takes
 about 4 minutes on an Intel Mac.
 
-## Adding the screen recordings
+## Optional: real screen recordings
 
-Scenes 1, 2 and 5 need real recordings. Until they exist, those scenes show
-a striped **RECORDING NEEDED** slate describing what to record, so a missing
-clip can't go unnoticed.
+Every scene is animated, so the video renders without any recordings.
+Scenes 1, 2 and 5 use an animated terminal and a generic browser window
+(no real browser branding) with demo data only. The terminal output in
+scene 5 imitates a typical `gh auth login --web`; it is a dramatisation,
+and nothing is signed in.
 
-1. Record with demo Chrome profiles (see the checklist in
-   `launch-video-script.md`): ⇧⌘5 › Record Selected Portion.
-2. Trim each clip to its scene length (10 s, 8 s, 10 s), then save it as an
-   MP4 or MOV in `apps/video/public/`, for example `problem.mp4`.
+To use a real recording instead:
+
+1. Record with demo browser profiles (see the checklist in
+   `launch-video-script.md`): ⇧⌘5 › Record Selected Portion. Record only
+   the demo windows: no real profiles, accounts, tabs or notifications.
+2. Trim it to the scene's length (10 s, 8 s or 10 s) and save it as an MP4
+   or MOV in `apps/video/public/`, for example `problem.mp4`.
 3. Set its file name in `apps/video/src/Root.tsx`:
 
    ```ts
    const recordings = { problem: "problem.mp4", workaround: null, cliLogin: null };
    ```
 
-The vertical cut crops the same recordings to fill the frame. Record with
-the important part near the centre.
+The vertical cut crops recordings to fill the frame. Keep the important
+part near the centre.
+
+Why these weren't recorded for you: computer use can watch the screen,
+but it can't type into Terminal or control browsers, by design.
 
 ## Voiceover and music
 

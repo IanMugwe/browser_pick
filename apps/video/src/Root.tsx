@@ -3,8 +3,8 @@ import { Launch, LAUNCH_FRAMES, type VideoProps } from "./Launch";
 import { Vertical, VERTICAL_FRAMES } from "./Vertical";
 
 /**
- * Screen recordings, by file name in apps/video/public/. Leave a value null
- * until it is recorded: that scene then shows a "recording needed" slate.
+ * Optional real screen recordings, by file name in apps/video/public/.
+ * Null means the animated version of that scene is used.
  */
 const recordings: VideoProps["recordings"] = {
   problem: null,

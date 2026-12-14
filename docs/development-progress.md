@@ -43,8 +43,9 @@ Release:
       source `app-icon.png` is 128×128, so larger sizes are upscaled. Export
       it at 1024×1024, rerun `tauri icon`, commit, and reinstall. If it differs from the
       video's drawn logo, update `apps/video/src/components/Logo.tsx`.
-- [ ] **You:** record the three clips (problem, workaround, CLI login)
-      and add them to `apps/video` (`docs/marketing/video.md`)
+- [x] Problem, workaround and CLI sign-in scenes animated in Remotion
+      (no screen recordings needed; real ones can replace them later, see
+      `docs/marketing/video.md`)
 - [ ] Voiceover and/or licensed music for the video
 - [ ] Render the final videos; upload them; post using the copy in
       `launch-video-script.md`
