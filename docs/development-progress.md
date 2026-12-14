@@ -16,6 +16,53 @@ its verification evidence.
 | 7     | Developer Workflow Testing | ⏳ Pending                                 |
 | 8     | Advanced Features          | ⏳ Pending                                 |
 
+## To-do list
+
+Updated 2026-12-14. "You" means a step only the maintainer can do, such as
+recording the screen or clicking in real browsers.
+
+Done:
+
+- [x] Phases 1–5: discovery, picker, receiving links, opening links,
+      remembered choice
+- [x] Terminal installer (`scripts/install.sh`); installed and set as the
+      default browser on the development Mac
+- [x] MIT license; public repository at
+      https://github.com/IanMugwe/browser_pick (no-reply commit email)
+- [x] Long profile lists: visible scrollbar, count, Find a profile
+- [x] Icon brief and launch video script (`docs/marketing/`)
+- [x] Remotion video project (`apps/video`): Launch (75 s) and Vertical
+      (20 s) render; picker scenes use the app's real components
+
+Release:
+
+- [ ] **You:** check real launches: Chrome with a named profile, Chrome's
+      default profile, Brave, Safari. Report anything that opens in the
+      wrong place.
+- [ ] **You:** app icon: generated and applied (uncommitted), but the
+      source `app-icon.png` is 128×128, so larger sizes are upscaled. Export
+      it at 1024×1024, rerun `tauri icon`, commit, and reinstall. If it differs from the
+      video's drawn logo, update `apps/video/src/components/Logo.tsx`.
+- [ ] **You:** record the three clips (problem, workaround, CLI login)
+      and add them to `apps/video` (`docs/marketing/video.md`)
+- [ ] Voiceover and/or licensed music for the video
+- [ ] Render the final videos; upload them; post using the copy in
+      `launch-video-script.md`
+- [ ] **You:** confirm Remotion's license terms fit your situation
+- [ ] First GitHub release (v0.1.0) with release notes. The app isn't
+      signed or notarized, so users build it with `scripts/install.sh`;
+      a signed download needs an Apple Developer ID.
+
+Product (specification §14):
+
+- [ ] Phase 6: menu-bar icon and a settings window (change the remembered
+      choice directly; start hidden)
+- [ ] Phase 7: test real developer workflows (VS Code, Claude Code, OAuth
+      and CLI logins)
+- [ ] Phase 8: advanced features (for example rules per website, more
+      browsers)
+- [ ] Firefox launching (not installed on the development Mac)
+
 ## Currently in progress
 
 Phase 5 (Browser Routing) is implemented, tested, committed and installed

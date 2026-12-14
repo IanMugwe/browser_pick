@@ -15,6 +15,7 @@
     "build": "pnpm --filter @browser-pick/desktop tauri build",
     "build:debug": "pnpm --filter @browser-pick/desktop tauri build --debug",
     "install:app": "bash scripts/install.sh",
+    "video": "pnpm --filter @browser-pick/video studio",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint && pnpm lint:rust",
     "lint:rust": "cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings",

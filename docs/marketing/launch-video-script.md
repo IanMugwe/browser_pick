@@ -1,5 +1,7 @@
 # Launch video script
 
+Built in code with Remotion: see [`video.md`](video.md).
+
 Main video: about 75 seconds, for the GitHub README, X/Twitter, LinkedIn
 and YouTube. A 20-second vertical cut for Shorts, Reels and TikTok follows
 at the end.

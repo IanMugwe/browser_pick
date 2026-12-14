@@ -200,6 +200,7 @@ Recommended VS Code extensions: Tauri and rust-analyzer (listed in
 | `pnpm fmt`         | Formats TypeScript, CSS, Markdown and Rust                                  |
 | `pnpm build`       | Release app bundle in `apps/desktop/src-tauri/target/release/bundle/macos/` |
 | `pnpm build:debug` | Debug bundle, which prints counts-only diagnostics to stderr                |
+| `pnpm video`       | Opens the launch video in Remotion Studio (`docs/marketing/video.md`)       |
 | `pnpm install:app` | Builds, installs and makes Browser Pick the default (section 9)             |
 
 Seeing the picker during development: `pnpm dev` runs outside an app

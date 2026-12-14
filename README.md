@@ -50,7 +50,7 @@ Details, options and uninstalling: [docs/installation.md](docs/installation.md).
 | [Browser integration](docs/browser-integration.md)   | How each browser's profiles are found and opened |
 | [Specification](docs/specification.md)               | The original product specification and roadmap   |
 | [Development progress](docs/development-progress.md) | What is done and how it was verified             |
-| [Marketing](docs/marketing/)                         | Icon brief and launch video script               |
+| [Marketing](docs/marketing/)                         | Icon brief, launch video script, Remotion video  |
 
 ## Development
 

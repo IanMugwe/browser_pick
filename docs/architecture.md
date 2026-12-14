@@ -48,6 +48,7 @@ browser_pick/
 │       ├── capabilities/   permission grants for webview windows
 │       ├── Info.plist      merged into the bundle: declares http/https URL types
 │       └── tauri.conf.json
+├── apps/video/             launch video (Remotion), reusing the app's components
 ├── scripts/install.sh      builds, installs, registers and makes Browser Pick the default browser
 └── docs/                   architecture, browser integration, installation, progress log
 ```

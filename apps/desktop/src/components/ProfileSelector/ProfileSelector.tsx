@@ -10,6 +10,11 @@ interface Props {
   browser: Browser;
   selectedId: string | null;
   onChange: (profileId: string) => void;
+  /**
+   * Search text, when controlled from outside (used by the launch video to
+   * "type" frame by frame). Omit it and the component keeps its own.
+   */
+  query?: string;
 }
 
 /**
@@ -17,9 +22,15 @@ interface Props {
  * many profiles, a search box narrows the list; typing selects the first
  * match, so typing part of a name and pressing Enter opens the link there.
  */
-export default function ProfileSelector({ browser, selectedId, onChange }: Props) {
+export default function ProfileSelector({
+  browser,
+  selectedId,
+  onChange,
+  query: controlledQuery,
+}: Props) {
   const profiles = selectableProfiles(browser);
-  const [query, setQuery] = useState("");
+  const [ownQuery, setQuery] = useState("");
+  const query = controlledQuery ?? ownQuery;
   const searchable = profiles.length > PROFILE_SEARCH_THRESHOLD;
   const needle = query.trim().toLowerCase();
   const shown =

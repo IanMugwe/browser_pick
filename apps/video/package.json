@@ -1,0 +1,24 @@
+{
+  "name": "@browser-pick/video",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Browser Pick launch video, built with Remotion from the app's own components.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:launch": "remotion render Launch out/browser-pick-launch.mp4",
+    "render:vertical": "remotion render Vertical out/browser-pick-vertical.mp4",
+    "still": "remotion still",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "typescript": "~6.0.3"
+  }
+}
