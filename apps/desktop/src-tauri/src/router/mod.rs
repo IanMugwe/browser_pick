@@ -111,11 +111,25 @@ fn debug_log_received(outcomes: &[PushOutcome], pending: usize) {
 }
 
 pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(window) = app.get_webview_window("main") {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // Called from the dispatch thread too; AppKit needs the main thread, and
+    // the steps must run in this order.
+    let _ = app.run_on_main_thread(move || {
+        // Only Tauri's real runtime (Wry) has an NSWindow behind the handle;
+        // the mock runtime used by the IPC tests does not.
+        #[cfg(target_os = "macos")]
+        if std::any::TypeId::of::<R>() == std::any::TypeId::of::<tauri::Wry>()
+            && let Ok(ns_window) = window.ns_window()
+        {
+            // SAFETY: a real NSWindow (checked above), used on the main thread.
+            unsafe { crate::platform::leave_inactive_space(ns_window) };
+        }
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-    }
+    });
 }
 
 fn hide_main_window<R: Runtime>(app: &AppHandle<R>) {

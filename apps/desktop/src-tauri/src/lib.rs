@@ -65,6 +65,10 @@ pub fn run() {
         .setup(move |app| {
             let path = app.path().app_config_dir()?.join(PREFERENCES_FILE);
             app.manage(preferences::PreferencesStore::load(path));
+            // A regular app cannot show a window over another app's
+            // full-screen Space; an accessory app (no Dock icon) can.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window("main")
                 && let Ok(ns_window) = window.ns_window()

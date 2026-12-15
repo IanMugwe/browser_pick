@@ -321,21 +321,30 @@ Real discovery result on the development Mac (profile names omitted here on purp
 ### Picker opened on another Space (reported 2026-12-15)
 
 **Problem.** A link sent with `open https://resend.com/login` reached
-Browser Pick, but its window was not on screen: the Mac was showing an
-editor in full screen, and the picker appeared on the desktop Space where
-it was first opened.
+Browser Pick, but its window was not on screen: the Mac was showing an app
+in full screen, and the picker appeared on the desktop Space instead.
 
-**Fix.** On start, `platform::show_on_active_space` sets the window's
-collection behavior to `MoveToActiveSpace | FullScreenAuxiliary` (D35).
+**Fix (D35).**
 
-**Checked.**
+1. The window's collection behavior is `MoveToActiveSpace |
+FullScreenAuxiliary` (`platform::show_on_active_space`, at start).
+2. Before the window is shown for a new link, a window still open on another
+   Space is taken off screen first (`platform::leave_inactive_space`), so it
+   comes back on the current Space. This runs on the main thread; it is
+   skipped under the mock runtime, whose window handle is not an `NSWindow`.
+3. Steps 1 and 2 were not enough over a full-screen app: macOS keeps a
+   regular app's windows off another app's full-screen Space. Browser Pick
+   now runs as an accessory app, so it has no Dock icon and is not in ⌘-Tab.
+   Opening Browser Pick from Applications still shows the window.
+
+**Checked (2026-12-15).**
 
 - `cargo clippy --all-targets -D warnings` clean; Rust 74 unit + 21 IPC
   tests pass.
-- Reinstalled with `./scripts/install.sh`, then sent the link again with
-  `open`. The window list shows the 480×641 picker on screen, in front of
-  the other app windows. Before the fix it was listed as off screen.
-- Not yet checked by eye over a full-screen app: a person needs to try it.
+- With VS Code in full screen, steps 1 and 2 alone: the picker stayed off
+  screen (window list). With Chrome in full screen and step 3 added
+  (reinstalled with `./scripts/install.sh`), `open https://resend.com/login`
+  put the 480×641 picker on screen, over Chrome.
 
 ### Long profile lists looked cut off (reported 2026-12-14)
 

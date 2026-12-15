@@ -236,3 +236,22 @@ pub unsafe fn show_on_active_space(ns_window: *mut std::ffi::c_void) {
         | NSWindowCollectionBehavior::FullScreenAuxiliary;
     window.setCollectionBehavior(behavior);
 }
+
+/// Takes a window that is open on another Space off screen, so that showing
+/// it again brings it to the Space the user is on (see
+/// [`show_on_active_space`]). Showing a window that is already visible
+/// elsewhere would otherwise leave it where it is.
+///
+/// # Safety
+///
+/// Same as [`show_on_active_space`].
+pub unsafe fn leave_inactive_space(ns_window: *mut std::ffi::c_void) {
+    if ns_window.is_null() {
+        return;
+    }
+    // SAFETY: the caller guarantees a valid NSWindow on the main thread.
+    let window = unsafe { &*(ns_window as *const NSWindow) };
+    if window.isVisible() && !window.isOnActiveSpace() {
+        window.orderOut(None);
+    }
+}
