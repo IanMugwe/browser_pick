@@ -1,5 +1,6 @@
-import { Composition } from "remotion";
-import { Launch, LAUNCH_FRAMES, type VideoProps } from "./Launch";
+import { Composition, staticFile } from "remotion";
+import { Launch, LAUNCH_FRAMES, type VideoProps, type Voiceover } from "./Launch";
+import timeline from "./timeline.json";
 import { Vertical, VERTICAL_FRAMES } from "./Vertical";
 
 /**
@@ -22,7 +23,10 @@ export function Root() {
         fps={30}
         width={1920}
         height={1080}
-        defaultProps={{ recordings }}
+        defaultProps={{ recordings, voiceover: null }}
+        calculateMetadata={async ({ props }) => ({
+          props: { ...props, voiceover: await loadVoiceover() },
+        })}
       />
       <Composition
         id="Vertical"
@@ -35,4 +39,17 @@ export function Root() {
       />
     </>
   );
+}
+
+/**
+ * Reads public/voiceover/manifest.json, written by `pnpm voiceover`. Without
+ * it the video renders silently.
+ */
+async function loadVoiceover(): Promise<Voiceover> {
+  try {
+    const res = await fetch(staticFile(`${timeline.voiceoverFolder}/manifest.json`));
+    return res.ok ? ((await res.json()) as Voiceover) : null;
+  } catch {
+    return null;
+  }
 }

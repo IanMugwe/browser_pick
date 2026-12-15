@@ -1,4 +1,5 @@
-import { Sequence } from "remotion";
+import { Html5Audio, Sequence, staticFile } from "remotion";
+import timeline from "./timeline.json";
 import { CallToAction } from "./scenes/CallToAction";
 import { CliLogin } from "./scenes/CliLogin";
 import { Problem } from "./scenes/Problem";
@@ -22,27 +23,35 @@ export type Recordings = {
   cliLogin: string | null;
 };
 
+/**
+ * Voiceover lines that exist, from public/voiceover/manifest.json: file name
+ * to length in seconds. Null when no voiceover has been generated.
+ */
+export type Voiceover = Record<string, number> | null;
+
 export type VideoProps = {
   recordings: Recordings;
+  voiceover?: Voiceover;
 };
 
-/** Scene lengths in frames at 30 fps (docs/marketing/launch-video-script.md). */
-export const LAUNCH_SCENES = [
-  ["problem", 300],
-  ["workaround", 240],
-  ["title", 180],
-  ["picker", 540],
-  ["cliLogin", 300],
-  ["remember", 240],
-  ["privacy", 240],
-  ["cta", 210],
-] as const;
+type SceneName =
+  "problem" | "workaround" | "title" | "picker" | "cliLogin" | "remember" | "privacy" | "cta";
 
-export const LAUNCH_FRAMES = LAUNCH_SCENES.reduce((sum, [, n]) => sum + n, 0);
+/**
+ * Scene order, lengths (frames at 30 fps) and voiceover lines, from
+ * src/timeline.json (shared with scripts/voiceover.mjs).
+ */
+export const LAUNCH_SCENES = timeline.launch as {
+  scene: SceneName;
+  frames: number;
+  voiceover: { at: number; text: string }[];
+}[];
+
+export const LAUNCH_FRAMES = LAUNCH_SCENES.reduce((sum, s) => sum + s.frames, 0);
 
 /** The main video: 1920 × 1080, about 75 seconds. */
-export function Launch({ recordings }: VideoProps) {
-  const scenes: Record<(typeof LAUNCH_SCENES)[number][0], React.ReactNode> = {
+export function Launch({ recordings, voiceover = null }: VideoProps) {
+  const scenes: Record<SceneName, React.ReactNode> = {
     problem: recordings.problem ? (
       <RecordingScene file={recordings.problem} caption="Wrong browser. Wrong profile. Again." />
     ) : (
@@ -70,12 +79,21 @@ export function Launch({ recordings }: VideoProps) {
   let from = 0;
   return (
     <>
-      {LAUNCH_SCENES.map(([name, frames]) => {
+      {LAUNCH_SCENES.map(({ scene, frames, voiceover: lines }) => {
         const start = from;
         from += frames;
         return (
-          <Sequence key={name} name={name} from={start} durationInFrames={frames}>
-            {scenes[name]}
+          <Sequence key={scene} name={scene} from={start} durationInFrames={frames}>
+            {scenes[scene]}
+            {lines.map((line, i) => {
+              const file = `${scene}-${i + 1}.wav`;
+              if (!voiceover || !(file in voiceover)) return null;
+              return (
+                <Sequence key={file} name={`voice: ${file}`} from={line.at}>
+                  <Html5Audio src={staticFile(`${timeline.voiceoverFolder}/${file}`)} />
+                </Sequence>
+              );
+            })}
           </Sequence>
         );
       })}

@@ -1,1 +1,3 @@
 out/
+# Generated or recorded voiceover audio (see docs/marketing/video.md)
+public/voiceover/

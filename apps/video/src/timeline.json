@@ -1,0 +1,79 @@
+{
+  "fps": 30,
+  "voiceoverFolder": "voiceover",
+  "launch": [
+    {
+      "scene": "problem",
+      "frames": 300,
+      "voiceover": [
+        {
+          "at": 12,
+          "text": "You click a link in VS Code, Slack, or your terminal... and it opens in the wrong browser, signed in as the wrong person."
+        }
+      ]
+    },
+    {
+      "scene": "workaround",
+      "frames": 240,
+      "voiceover": [
+        {
+          "at": 6,
+          "text": "So you copy it, switch browsers, find the right profile, paste, and sign in again. Every time."
+        }
+      ]
+    },
+    {
+      "scene": "title",
+      "frames": 180,
+      "voiceover": [{ "at": 30, "text": "Browser Pick fixes that." }]
+    },
+    {
+      "scene": "picker",
+      "frames": 540,
+      "voiceover": [
+        {
+          "at": 10,
+          "text": "Make Browser Pick your default browser, and every link asks where to go."
+        },
+        { "at": 150, "text": "Pick the browser. Find the profile. Press Enter." },
+        { "at": 345, "text": "The link opens exactly as it was sent, so sign-ins just work." }
+      ]
+    },
+    {
+      "scene": "cliLogin",
+      "frames": 300,
+      "voiceover": [
+        { "at": 15, "text": "It's perfect for OAuth and command-line logins." },
+        { "at": 200, "text": "Sign in once, in the profile you meant." }
+      ]
+    },
+    {
+      "scene": "remember",
+      "frames": 240,
+      "voiceover": [
+        { "at": 12, "text": "Want the same place every time? Tick Remember my choice." },
+        { "at": 172, "text": "Change your mind with one click." }
+      ]
+    },
+    {
+      "scene": "privacy",
+      "frames": 240,
+      "voiceover": [
+        {
+          "at": 10,
+          "text": "It never touches your passwords or cookies, never logs your links, and never phones home."
+        }
+      ]
+    },
+    {
+      "scene": "cta",
+      "frames": 210,
+      "voiceover": [
+        {
+          "at": 10,
+          "text": "Install it in one command. Browser Pick: free and open source, on GitHub."
+        }
+      ]
+    }
+  ]
+}

@@ -70,13 +70,49 @@ part near the centre.
 Why these weren't recorded for you: computer use can watch the screen,
 but it can't type into Terminal or control browsers, by design.
 
-## Voiceover and music
+## Voiceover
 
-Not included yet. Add a voiceover or a licensed music track to
-`apps/video/public/` and play it with Remotion's `<Audio src={staticFile(…)} />`
-in `Launch.tsx`. Time the scenes to the voiceover: the scene lengths are in
-`LAUNCH_SCENES` (`Launch.tsx`) and the picker's timings in `PICKER`
-(`scenes/PickerDemo.tsx`).
+The lines and their timing live in `apps/video/src/timeline.json`: for each
+scene, its length in frames and the frames at which each line starts. The
+video and the voiceover script both read this file.
+
+```sh
+pnpm --filter @browser-pick/video voiceover
+```
+
+This speaks every line with the macOS voice "Samantha" (`say`), saves
+`apps/video/public/voiceover/<scene>-<n>.wav` and `manifest.json`, and
+checks that each line ends before the next one starts. The next render
+includes the voiceover automatically. Without `manifest.json`, the video
+renders silently.
+
+Options:
+
+- `--voice "Ava (Premium)" --rate 175`: another installed voice and speed
+  (words per minute). Better voices can be downloaded in System Settings ›
+  Accessibility › Spoken Content › System Voice › Manage Voices.
+- `--manifest-only`: use your own recordings. Record each line, save it as
+  `<scene>-<n>.wav` (for example `picker-2.wav`) in
+  `apps/video/public/voiceover/`, then run this to measure the files and
+  check the timing.
+
+If a line is too long, the script says so: shorten the text, speak faster,
+or move its `at` in `timeline.json`.
+
+**Before publishing:** the generated voice is a **draft**. Apple's software
+license limits how the built-in macOS voices may be used (personal,
+non-commercial use). Check those terms, or replace the draft with your own
+voice or a text-to-speech service whose terms allow publishing. The audio
+files are ignored by git, so the draft voice is never committed.
+
+The vertical cut has no voiceover. Short-form videos usually rely on
+captions and music.
+
+## Music
+
+Not included yet. Add a licensed track to `apps/video/public/` and play it
+quietly under the voice with `<Html5Audio src={staticFile("music.mp3")} volume={0.15} />`
+in `Launch.tsx`.
 
 ## Fonts
 

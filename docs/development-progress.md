@@ -46,7 +46,12 @@ Release:
 - [x] Problem, workaround and CLI sign-in scenes animated in Remotion
       (no screen recordings needed; real ones can replace them later, see
       `docs/marketing/video.md`)
-- [ ] Voiceover and/or licensed music for the video
+- [x] Voiceover: 12 lines timed to the scenes (`src/timeline.json`),
+      draft voice generated with `pnpm voiceover`, checked in the render
+- [ ] **You:** replace the draft macOS voice before publishing (your own
+      recordings or a TTS service whose terms allow it; see
+      `docs/marketing/video.md`)
+- [ ] Licensed background music (optional)
 - [ ] Render the final videos; upload them; post using the copy in
       `launch-video-script.md`
 - [ ] **You:** confirm Remotion's license terms fit your situation

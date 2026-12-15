@@ -9,7 +9,8 @@
     "render:launch": "remotion render Launch out/browser-pick-launch.mp4",
     "render:vertical": "remotion render Vertical out/browser-pick-vertical.mp4",
     "still": "remotion still",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "voiceover": "node scripts/voiceover.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.549",
