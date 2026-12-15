@@ -318,6 +318,25 @@ Real discovery result on the development Mac (profile names omitted here on purp
 
 ## After Phase 5: fixes from real use
 
+### Picker opened on another Space (reported 2026-12-15)
+
+**Problem.** A link sent with `open https://resend.com/login` reached
+Browser Pick, but its window was not on screen: the Mac was showing an
+editor in full screen, and the picker appeared on the desktop Space where
+it was first opened.
+
+**Fix.** On start, `platform::show_on_active_space` sets the window's
+collection behavior to `MoveToActiveSpace | FullScreenAuxiliary` (D35).
+
+**Checked.**
+
+- `cargo clippy --all-targets -D warnings` clean; Rust 74 unit + 21 IPC
+  tests pass.
+- Reinstalled with `./scripts/install.sh`, then sent the link again with
+  `open`. The window list shows the 480×641 picker on screen, in front of
+  the other app windows. Before the fix it was listed as off screen.
+- Not yet checked by eye over a full-screen app: a person needs to try it.
+
 ### Long profile lists looked cut off (reported 2026-12-14)
 
 With 10 Chrome profiles, the picker showed about six. Discovery returned

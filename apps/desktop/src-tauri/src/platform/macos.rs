@@ -210,3 +210,29 @@ pub fn launch(plan: &LaunchPlan) -> Result<(), LaunchError> {
         Err(_) => Err(LaunchError::TimedOut),
     }
 }
+
+// ---------------------------------------------------------------------------
+// The picker window and desktop Spaces
+// ---------------------------------------------------------------------------
+
+use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
+
+/// Makes a window appear on the Space the user is on when it is shown,
+/// including over an app in full screen (for example an editor), instead of
+/// switching back to the Space where it was first opened.
+///
+/// # Safety
+///
+/// `ns_window` must be a valid `NSWindow` pointer (from Tauri's
+/// `ns_window()`), and this must run on the main thread.
+pub unsafe fn show_on_active_space(ns_window: *mut std::ffi::c_void) {
+    if ns_window.is_null() {
+        return;
+    }
+    // SAFETY: the caller guarantees a valid NSWindow on the main thread.
+    let window = unsafe { &*(ns_window as *const NSWindow) };
+    let behavior = (window.collectionBehavior() - NSWindowCollectionBehavior::CanJoinAllSpaces)
+        | NSWindowCollectionBehavior::MoveToActiveSpace
+        | NSWindowCollectionBehavior::FullScreenAuxiliary;
+    window.setCollectionBehavior(behavior);
+}

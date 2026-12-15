@@ -8,4 +8,5 @@ mod macos;
 pub use macos::{
     DefaultBrowserError, DefaultBrowserStatus, MacAppLocator as SystemAppLocator,
     application_support_dir, default_browser_status, launch, set_as_default_browser,
+    show_on_active_space,
 };

@@ -66,6 +66,13 @@ pub fn run() {
             let path = app.path().app_config_dir()?.join(PREFERENCES_FILE);
             app.manage(preferences::PreferencesStore::load(path));
             #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main")
+                && let Ok(ns_window) = window.ns_window()
+            {
+                // SAFETY: Tauri's NSWindow pointer; setup runs on the main thread.
+                unsafe { platform::show_on_active_space(ns_window) };
+            }
+            #[cfg(target_os = "macos")]
             if make_default {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
