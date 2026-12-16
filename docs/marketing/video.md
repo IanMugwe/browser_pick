@@ -80,30 +80,38 @@ video and the voiceover script both read this file.
 pnpm --filter @browser-pick/video voiceover
 ```
 
-This speaks every line with the macOS voice "Samantha" (`say`), saves
+This speaks every line with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M),
+an open text-to-speech model, saves
 `apps/video/public/voiceover/<scene>-<n>.wav` and `manifest.json`, and
 checks that each line ends before the next one starts. The next render
 includes the voiceover automatically. Without `manifest.json`, the video
 renders silently.
 
+Kokoro runs on your computer through `kokoro-js`. The first run downloads
+the model (`onnx-community/Kokoro-82M-v1.0-ONNX`, about 300 MB) from
+Hugging Face and caches it; after that it works offline. The script text is
+never sent anywhere.
+
+**Licensing.** The Kokoro model and `kokoro-js` are Apache-2.0 (checked
+2026-12-16 on Hugging Face and npm), so the generated audio can be
+published, including commercially.
+
 Options:
 
-- `--voice "Ava (Premium)" --rate 175`: another installed voice and speed
-  (words per minute). Better voices can be downloaded in System Settings ›
-  Accessibility › Spoken Content › System Voice › Manage Voices.
+- `--voice am_michael --speed 1.05`: another Kokoro voice and speed. The
+  default is `af_heart`. Voices are listed on the model page under
+  `VOICES.md`; names start with `a` (American) or `b` (British), then `f`
+  or `m`.
 - `--manifest-only`: use your own recordings. Record each line, save it as
   `<scene>-<n>.wav` (for example `picker-2.wav`) in
   `apps/video/public/voiceover/`, then run this to measure the files and
   check the timing.
+- `--engine say [--voice Samantha --rate 180]`: the macOS voices. Draft
+  only: Apple's software license limits the built-in voices to personal,
+  non-commercial use.
 
 If a line is too long, the script says so: shorten the text, speak faster,
-or move its `at` in `timeline.json`.
-
-**Before publishing:** the generated voice is a **draft**. Apple's software
-license limits how the built-in macOS voices may be used (personal,
-non-commercial use). Check those terms, or replace the draft with your own
-voice or a text-to-speech service whose terms allow publishing. The audio
-files are ignored by git, so the draft voice is never committed.
+or move its `at` in `timeline.json`. The audio files are ignored by git.
 
 The vertical cut has no voiceover. Short-form videos usually rely on
 captions and music.

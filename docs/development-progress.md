@@ -18,7 +18,7 @@ its verification evidence.
 
 ## To-do list
 
-Updated 2026-12-14. "You" means a step only the maintainer can do, such as
+Updated 2026-12-16. "You" means a step only the maintainer can do, such as
 recording the screen or clicking in real browsers.
 
 Done:
@@ -48,8 +48,11 @@ Release:
       `docs/marketing/video.md`)
 - [x] Voiceover: 12 lines timed to the scenes (`src/timeline.json`),
       draft voice generated with `pnpm voiceover`, checked in the render
-- [ ] **You:** replace the draft macOS voice before publishing (your own
-      recordings or a TTS service whose terms allow it; see
+- [x] Voiceover voice: Kokoro (open model, Apache-2.0; `kokoro-js` runs it
+      locally). All 12 lines fit; rendered 2026-12-16 and speech checked
+      against the cues
+- [ ] **You:** listen to `apps/video/out/browser-pick-launch.mp4` and
+      approve the voice (or try another with `--voice`, see
       `docs/marketing/video.md`)
 - [ ] Licensed background music (optional)
 - [ ] Render the final videos; upload them; post using the copy in
